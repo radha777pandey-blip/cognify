@@ -15,6 +15,10 @@ if (window.location.search.includes("mode=signup")) {
   container.classList.add("active");
 }
 
+if (window.location.search.includes("mode=signup")) {
+  container.classList.add("active");
+}
+
 registerBtn.addEventListener("click", () => {
   container.classList.add("active");
 });
