@@ -2,7 +2,8 @@
 // Supports 3-Question Gatekeeper, Dynamic Single-Question Generation, Concept-Wise Adaptation, and De-duplication
 
 const dotenv = require('dotenv');
-dotenv.config();
+const path = require('path');
+dotenv.config({ path: path.join(__dirname, '.env') });
 
 /**
  * Validates a structured JSON response for 3 gatekeeper questions

@@ -75,11 +75,32 @@ signupForm.addEventListener("submit", async (event) => {
   try {
     const result = await postJSON("/api/signup", data);
     if (result.success) {
-      if (result.user) {
-        localStorage.setItem("cognifyUser", JSON.stringify(result.user));
+      alert(result.message ? `${result.message} Please sign in to access your dashboard.` : "Account created successfully! Please sign in with your credentials.");
+      
+      // Reset signup form inputs
+      signupForm.reset();
+
+      // Transition smoothly to Sign-In view (do NOT auto-login to dashboard)
+      container.classList.remove("active");
+      if (resetForm && signinForm) {
+        resetForm.classList.add("hidden-form");
+        signinForm.classList.remove("hidden-form");
       }
-      alert(result.message || "Signup completed");
-      window.location.href = "/dashboard";
+
+      // Pre-fill registered email in sign-in input and focus password
+      if (signinEmailInput && data.email) {
+        signinEmailInput.value = data.email;
+      }
+      const signinPassword = document.getElementById("signin-password");
+      if (signinPassword) {
+        signinPassword.value = "";
+        signinPassword.focus();
+      }
+
+      // Remove ?mode=signup from URL so refreshing stays on Sign-In
+      if (window.history && window.history.replaceState) {
+        window.history.replaceState(null, "", window.location.pathname);
+      }
     } else {
       alert(result.message || "Signup failed. Please try again.");
     }
@@ -158,7 +179,7 @@ if (resetForm) {
 // ==================== THEME TOGGLE (Dark / Light) ====================
 
 function setupTheme() {
-  const savedTheme = localStorage.getItem("cognify_theme") || "dark";
+  const savedTheme = localStorage.getItem('cognify_theme') || 'light';
   applyTheme(savedTheme);
 
   const themeToggleBtn = document.getElementById("themeToggleBtn");
