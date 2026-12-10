@@ -18,74 +18,74 @@ const pool = mysql.createPool(dbConfig);
 
 const questionsCatalog = [
   // --- PYTHON ---
-  ['Python', 'What is the correct file extension for Python files?', '.pt', '.py', '.pyt', '.python', 'b', 'Python source code files conventionally end with the .py extension.'],
-  ['Python', 'Which keyword is used to define a function in Python?', 'function', 'def', 'func', 'define', 'b', 'In Python, the def keyword is used to declare and define a function.'],
-  ['Python', 'Which of the following data structures in Python is immutable?', 'List', 'Dictionary', 'Set', 'Tuple', 'd', 'Tuples are immutable sequence types whose elements cannot be modified after creation.'],
+  ['Python', 'What is the correct file extension for Python files?', '.pyt', '.pt', '.python', '.py', 'd', 'Python source code files conventionally end with the .py extension.'],
+  ['Python', 'Which keyword is used to define a function in Python?', 'function', 'func', 'def', 'define', 'c', 'In Python, the def keyword is used to declare and define a function.'],
+  ['Python', 'Which of the following data structures in Python is immutable?', 'Set', 'List', 'Dictionary', 'Tuple', 'd', 'Tuples are immutable sequence types whose elements cannot be modified after creation.'],
 
   // --- JAVASCRIPT ---
-  ['JavaScript', 'Which keyword declares a block-scoped variable in modern JavaScript?', 'var', 'let', 'set', 'define', 'b', 'let and const declare block-scoped variables in modern JavaScript (ES6+).'],
-  ['JavaScript', 'What does the strict equality operator (===) check in JavaScript?', 'Value only', 'Type only', 'Both value and type without coercion', 'Memory reference only', 'c', 'The strict equality operator (===) checks both value and type without type coercion.'],
-  ['JavaScript', 'Which method appends one or more elements to the end of an array in JavaScript?', 'push()', 'append()', 'insert()', 'pop()', 'a', 'push() appends elements to the end of an array and returns the new length.'],
+  ['JavaScript', 'Which keyword declares a block-scoped variable in modern JavaScript?', 'set', 'let', 'var', 'define', 'b', 'let and const declare block-scoped variables in modern JavaScript (ES6+).'],
+  ['JavaScript', 'What does the strict equality operator (===) check in JavaScript?', 'Memory reference only', 'Both value and type without coercion', 'Type only', 'Value only', 'b', 'The strict equality operator (===) checks both value and type without type coercion.'],
+  ['JavaScript', 'Which method appends one or more elements to the end of an array in JavaScript?', 'append()', 'insert()', 'pop()', 'push()', 'd', 'push() appends elements to the end of an array and returns the new length.'],
 
   // --- SQL ---
-  ['SQL', 'Which statement is used to query and retrieve data from a database in SQL?', 'GET', 'FETCH', 'SELECT', 'EXTRACT', 'c', 'The SELECT statement is used to retrieve data records from one or more tables.'],
-  ['SQL', 'Which SQL clause is used to filter records based on a specified condition?', 'ORDER BY', 'WHERE', 'GROUP BY', 'HAVING', 'b', 'The WHERE clause filters rows before any grouping occurs.'],
-  ['SQL', 'Which SQL clause is used to sort the retrieved results in ascending or descending order?', 'ORDER BY', 'SORT BY', 'ARRANGE BY', 'GROUP BY', 'a', 'ORDER BY sorts query results in ASC or DESC sequence.'],
+  ['SQL', 'Which statement is used to query and retrieve data from a database in SQL?', 'EXTRACT', 'FETCH', 'GET', 'SELECT', 'd', 'The SELECT statement is used to retrieve data records from one or more tables.'],
+  ['SQL', 'Which SQL clause is used to filter records based on a specified condition?', 'WHERE', 'GROUP BY', 'ORDER BY', 'HAVING', 'a', 'The WHERE clause filters rows before any grouping occurs.'],
+  ['SQL', 'Which SQL clause is used to sort the retrieved results in ascending or descending order?', 'ORDER BY', 'ARRANGE BY', 'GROUP BY', 'SORT BY', 'a', 'ORDER BY sorts query results in ASC or DESC sequence.'],
 
   // --- HTML/CSS ---
-  ['HTML/CSS', 'Which HTML element represents the top-level heading on a webpage?', '<heading>', '<h6>', '<head>', '<h1>', 'd', 'The <h1> element represents the highest rank heading in HTML.'],
-  ['HTML/CSS', 'Which CSS display property creates a two-dimensional grid layout?', 'display: grid', 'layout: table', 'float: center', 'align: matrix', 'a', 'display: grid initializes a two-dimensional grid formatting context.'],
-  ['HTML/CSS', 'Which CSS box-model property creates spacing outside the element border?', 'padding', 'margin', 'outline', 'spacing', 'b', 'Margin provides spacing outside the border of an element.'],
+  ['HTML/CSS', 'Which HTML element represents the top-level heading on a webpage?', '<heading>', '<h1>', '<head>', '<h6>', 'b', 'The <h1> element represents the highest rank heading in HTML.'],
+  ['HTML/CSS', 'Which CSS display property creates a two-dimensional grid layout?', 'align: matrix', 'layout: table', 'display: grid', 'float: center', 'c', 'display: grid initializes a two-dimensional grid formatting context.'],
+  ['HTML/CSS', 'Which CSS box-model property creates spacing outside the element border?', 'margin', 'padding', 'spacing', 'outline', 'a', 'Margin provides spacing outside the border of an element.'],
 
   // --- C++ ---
-  ['C++', 'Which operator is used to allocate memory dynamically on the heap in C++?', 'malloc', 'alloc', 'new', 'create', 'c', 'In C++, the new operator dynamically allocates memory on the heap and calls constructors.'],
-  ['C++', 'Which feature in C++ allows functions or classes to operate with generic data types?', 'Inheritance', 'Templates', 'Polymorphism', 'Encapsulation', 'b', 'Templates enable generic programming in C++ by allowing types to be specified as parameters.'],
-  ['C++', 'What is the minimum size of an empty class in C++ according to the ISO standard?', '0 bytes', 'At least 1 byte', '4 bytes', '8 bytes', 'b', 'An empty class has a size of at least 1 byte to ensure that two distinct objects have unique memory addresses.'],
+  ['C++', 'Which operator is used to allocate memory dynamically on the heap in C++?', 'new', 'alloc', 'create', 'malloc', 'a', 'In C++, the new operator dynamically allocates memory on the heap and calls constructors.'],
+  ['C++', 'Which feature in C++ allows functions or classes to operate with generic data types?', 'Templates', 'Inheritance', 'Encapsulation', 'Polymorphism', 'a', 'Templates enable generic programming in C++ by allowing types to be specified as parameters.'],
+  ['C++', 'What is the minimum size of an empty class in C++ according to the ISO standard?', '4 bytes', 'At least 1 byte', '8 bytes', '0 bytes', 'b', 'An empty class has a size of at least 1 byte to ensure that two distinct objects have unique memory addresses.'],
 
   // --- JAVA ---
-  ['Java', 'Which keyword is used to prevent a method from being overridden in Java?', 'static', 'final', 'abstract', 'const', 'b', 'Marking a method as final prevents subclasses from overriding it.'],
-  ['Java', 'What is the root superclass of every class in the Java language?', 'java.lang.Class', 'java.lang.System', 'java.lang.Object', 'java.lang.Root', 'c', 'java.lang.Object is the ultimate ancestor class for all Java classes.'],
-  ['Java', 'Which Java collection class preserves elements in their insertion order?', 'HashSet', 'TreeSet', 'LinkedHashSet', 'PriorityQueue', 'c', 'LinkedHashSet maintains a doubly-linked running list through its elements to preserve insertion order.'],
+  ['Java', 'Which keyword is used to prevent a method from being overridden in Java?', 'const', 'abstract', 'static', 'final', 'd', 'Marking a method as final prevents subclasses from overriding it.'],
+  ['Java', 'What is the root superclass of every class in the Java language?', 'java.lang.Object', 'java.lang.Root', 'java.lang.System', 'java.lang.Class', 'a', 'java.lang.Object is the ultimate ancestor class for all Java classes.'],
+  ['Java', 'Which Java collection class preserves elements in their insertion order?', 'HashSet', 'TreeSet', 'PriorityQueue', 'LinkedHashSet', 'd', 'LinkedHashSet maintains a doubly-linked running list through its elements to preserve insertion order.'],
 
   // --- NODE.JS ---
-  ['Node.js', 'Which JavaScript engine powers execution inside Node.js?', 'SpiderMonkey', 'JavaScriptCore', 'V8', 'Chakra', 'c', 'Node.js runs on Google Chrome’s open-source V8 JavaScript engine.'],
-  ['Node.js', 'Which built-in core module is used for reading and writing files in Node.js?', 'path', 'fs', 'http', 'os', 'b', 'The fs (File System) module provides APIs for interacting with the file system.'],
-  ['Node.js', 'What underlying library handles asynchronous non-blocking I/O in Node.js?', 'libuv', 'npm', 'Babel', 'Webpack', 'a', 'libuv is the multi-platform C library that powers Node.js asynchronous event-driven I/O.'],
+  ['Node.js', 'Which JavaScript engine powers execution inside Node.js?', 'Chakra', 'V8', 'JavaScriptCore', 'SpiderMonkey', 'b', 'Node.js runs on Google Chrome’s open-source V8 JavaScript engine.'],
+  ['Node.js', 'Which built-in core module is used for reading and writing files in Node.js?', 'http', 'path', 'fs', 'os', 'c', 'The fs (File System) module provides APIs for interacting with the file system.'],
+  ['Node.js', 'What underlying library handles asynchronous non-blocking I/O in Node.js?', 'Webpack', 'npm', 'libuv', 'Babel', 'c', 'libuv is the multi-platform C library that powers Node.js asynchronous event-driven I/O.'],
 
   // --- PYTHON DJANGO ---
-  ['Python Django', 'Which architectural design pattern does Django primarily follow?', 'MVC (Model-View-Controller)', 'MVT (Model-View-Template)', 'MVVM (Model-View-ViewModel)', 'Microservices', 'b', 'Django follows the MVT pattern, where Django itself acts as the controller.'],
-  ['Python Django', 'Which CLI command creates new migration files from detected model changes in Django?', 'python manage.py migrate', 'python manage.py makemigrations', 'python manage.py sqlmigrate', 'python manage.py inspectdb', 'b', 'makemigrations inspects models and packages changes into migration scripts.'],
-  ['Python Django', 'Which file in a Django project stores database connections, installed apps, and middleware configuration?', 'urls.py', 'wsgi.py', 'settings.py', 'models.py', 'c', 'settings.py is the central configuration file for a Django project.'],
+  ['Python Django', 'Which architectural design pattern does Django primarily follow?', 'MVVM (Model-View-ViewModel)', 'Microservices', 'MVT (Model-View-Template)', 'MVC (Model-View-Controller)', 'c', 'Django follows the MVT pattern, where Django itself acts as the controller.'],
+  ['Python Django', 'Which CLI command creates new migration files from detected model changes in Django?', 'python manage.py inspectdb', 'python manage.py makemigrations', 'python manage.py migrate', 'python manage.py sqlmigrate', 'b', 'makemigrations inspects models and packages changes into migration scripts.'],
+  ['Python Django', 'Which file in a Django project stores database connections, installed apps, and middleware configuration?', 'wsgi.py', 'urls.py', 'models.py', 'settings.py', 'd', 'settings.py is the central configuration file for a Django project.'],
 
   // --- BASIC AI ---
-  ['Basic AI', 'Which search algorithm always finds the shortest path in an unweighted graph?', 'Depth-First Search (DFS)', 'Breadth-First Search (BFS)', 'Linear Search', 'Depth-Limited Search', 'b', 'Breadth-First Search (BFS) explores all neighbors level by level, ensuring the shortest path in unweighted graphs.'],
-  ['Basic AI', 'In heuristic search algorithms like A*, what does the heuristic function h(n) estimate?', 'The exact cost from the start node', 'The estimated cost from current node n to the goal', 'The number of expanded nodes', 'The branching factor', 'b', 'A heuristic function h(n) estimates the remaining cost to reach the goal state from node n.'],
-  ['Basic AI', 'What was the Turing Test proposed to evaluate in an artificial system?', 'Computer memory and throughput', 'Whether a computer can exhibit human-indistinguishable intelligence', 'Network security', 'Graphics rendering speed', 'b', 'Alan Turing designed the Turing Test to assess whether a machine could exhibit intelligent behavior indistinguishable from a human.'],
+  ['Basic AI', 'Which search algorithm always finds the shortest path in an unweighted graph?', 'Linear Search', 'Depth-Limited Search', 'Breadth-First Search (BFS)', 'Depth-First Search (DFS)', 'c', 'Breadth-First Search (BFS) explores all neighbors level by level, ensuring the shortest path in unweighted graphs.'],
+  ['Basic AI', 'In heuristic search algorithms like A*, what does the heuristic function h(n) estimate?', 'The number of expanded nodes', 'The estimated cost from current node n to the goal', 'The exact cost from the start node', 'The branching factor', 'b', 'A heuristic function h(n) estimates the remaining cost to reach the goal state from node n.'],
+  ['Basic AI', 'What was the Turing Test proposed to evaluate in an artificial system?', 'Network security', 'Computer memory and throughput', 'Graphics rendering speed', 'Whether a computer can exhibit human-indistinguishable intelligence', 'd', 'Alan Turing designed the Turing Test to assess whether a machine could exhibit intelligent behavior indistinguishable from a human.'],
 
   // --- MACHINE LEARNING ---
   ['Machine Learning', 'Which paradigm of machine learning trains models using labeled input-output pairs?', 'Unsupervised Learning', 'Supervised Learning', 'Reinforcement Learning', 'Self-Organizing Maps', 'b', 'Supervised learning algorithms learn mapping functions from labeled training data.'],
-  ['Machine Learning', 'What describes overfitting in machine learning?', 'Poor performance on both train and test data', 'Strong performance on training data but poor generalization to unseen test data', 'Training faster than expected', 'The learning rate is too low', 'b', 'Overfitting occurs when a model captures noise and idiosyncrasies of training data instead of general patterns.'],
+  ['Machine Learning', 'What describes overfitting in machine learning?', 'The learning rate is too low', 'Strong performance on training data but poor generalization to unseen test data', 'Training faster than expected', 'Poor performance on both train and test data', 'b', 'Overfitting occurs when a model captures noise and idiosyncrasies of training data instead of general patterns.'],
   ['Machine Learning', 'Which evaluation metric is best suited for assessing binary classifiers on heavily imbalanced datasets?', 'Accuracy', 'F1-Score', 'Mean Absolute Error', 'R-squared', 'b', 'F1-score computes the harmonic mean of precision and recall, balancing false positives and false negatives.'],
 
   // --- ADVANCED AI ---
-  ['Advanced AI', 'What core attention mechanism enables Transformer architectures to process entire sequences concurrently?', 'Recurrent cell gating', 'Self-Attention (Scaled Dot-Product)', 'Convolutional pooling', 'Dense feedforward routing', 'b', 'Self-attention computes dynamic weights across all token pairs in parallel, capturing long-range context.'],
-  ['Advanced AI', 'In Reinforcement Learning, what dilemma describes balancing maximizing known rewards versus finding new actions?', 'Bias vs. Variance', 'Exploration vs. Exploitation', 'Precision vs. Recall', 'Underfitting vs. Overfitting', 'b', 'The exploration-exploitation trade-off balances gathering new information against exploiting known high-reward choices.'],
-  ['Advanced AI', 'Which technique aligns Large Language Models with human preference rankings?', 'TF-IDF Regularization', 'RLHF (Reinforcement Learning from Human Feedback)', 'K-Means Quantization', 'Principal Component Alignment', 'b', 'RLHF trains a reward model based on human rankings to fine-tune model generation policies.'],
+  ['Advanced AI', 'What core attention mechanism enables Transformer architectures to process entire sequences concurrently?', 'Convolutional pooling', 'Recurrent cell gating', 'Dense feedforward routing', 'Self-Attention (Scaled Dot-Product)', 'd', 'Self-attention computes dynamic weights across all token pairs in parallel, capturing long-range context.'],
+  ['Advanced AI', 'In Reinforcement Learning, what dilemma describes balancing maximizing known rewards versus finding new actions?', 'Precision vs. Recall', 'Bias vs. Variance', 'Exploration vs. Exploitation', 'Underfitting vs. Overfitting', 'c', 'The exploration-exploitation trade-off balances gathering new information against exploiting known high-reward choices.'],
+  ['Advanced AI', 'Which technique aligns Large Language Models with human preference rankings?', 'RLHF (Reinforcement Learning from Human Feedback)', 'K-Means Quantization', 'TF-IDF Regularization', 'Principal Component Alignment', 'a', 'RLHF trains a reward model based on human rankings to fine-tune model generation policies.'],
 
   // --- DEEP LEARNING ---
   ['Deep Learning', 'Which activation function defined as f(x) = max(0, x) helps mitigate vanishing gradients in deep networks?', 'Sigmoid', 'Tanh', 'ReLU (Rectified Linear Unit)', 'LeakyReLU(0)', 'c', 'ReLU returns x for x > 0 and 0 otherwise, providing constant gradient for positive activations.'],
-  ['Deep Learning', 'Which neural network layer is specifically engineered to extract spatial features from images?', 'Recurrent Layer', 'Convolutional Layer (Conv2D)', 'Embedding Layer', 'Dense Linear Layer', 'b', 'Convolutional layers apply localized kernels across receptive fields to detect hierarchical spatial patterns.'],
-  ['Deep Learning', 'What regularization technique randomly sets a fraction of neuron outputs to zero during training?', 'Batch Normalization', 'Dropout', 'Weight Decay', 'Gradient Clipping', 'b', 'Dropout prevents co-adaptation of neurons by randomly setting a subset of activations to zero during training.'],
+  ['Deep Learning', 'Which neural network layer is specifically engineered to extract spatial features from images?', 'Convolutional Layer (Conv2D)', 'Embedding Layer', 'Dense Linear Layer', 'Recurrent Layer', 'a', 'Convolutional layers apply localized kernels across receptive fields to detect hierarchical spatial patterns.'],
+  ['Deep Learning', 'What regularization technique randomly sets a fraction of neuron outputs to zero during training?', 'Batch Normalization', 'Weight Decay', 'Dropout', 'Gradient Clipping', 'c', 'Dropout prevents co-adaptation of neurons by randomly setting a subset of activations to zero during training.'],
 
   // --- PROBLEM SOLVING ---
-  ['Problem Solving', 'What is the worst-case time complexity of Binary Search on a sorted array of n elements?', 'O(1)', 'O(log n)', 'O(n)', 'O(n log n)', 'b', 'Binary search divides the search space in half each step, yielding logarithmic O(log n) time complexity.'],
-  ['Problem Solving', 'Which algorithm technique solves problems with optimal substructure and overlapping subproblems using memoization or tabulation?', 'Greedy Approach', 'Divide and Conquer', 'Dynamic Programming', 'Brute Force', 'c', 'Dynamic Programming avoids redundant computations by caching solutions to overlapping subproblems.'],
-  ['Problem Solving', 'Which data structure follows Last-In, First-Out (LIFO) and is ideal for matching brackets and evaluating postfix expressions?', 'Queue', 'Stack', 'Heap', 'Linked List', 'b', 'A Stack operates on LIFO order, making it the ideal structure for syntax parsing, parentheses matching, and expression evaluation.'],
+  ['Problem Solving', 'What is the worst-case time complexity of Binary Search on a sorted array of n elements?', 'O(n log n)', 'O(1)', 'O(log n)', 'O(n)', 'c', 'Binary search divides the search space in half each step, yielding logarithmic O(log n) time complexity.'],
+  ['Problem Solving', 'Which algorithm technique solves problems with optimal substructure and overlapping subproblems using memoization or tabulation?', 'Dynamic Programming', 'Greedy Approach', 'Brute Force', 'Divide and Conquer', 'a', 'Dynamic Programming avoids redundant computations by caching solutions to overlapping subproblems.'],
+  ['Problem Solving', 'Which data structure follows Last-In, First-Out (LIFO) and is ideal for matching brackets and evaluating postfix expressions?', 'Heap', 'Queue', 'Stack', 'Linked List', 'c', 'A Stack operates on LIFO order, making it the ideal structure for syntax parsing, parentheses matching, and expression evaluation.'],
 
   // --- PATTERN RECOGNITION ---
-  ['Pattern Recognition', 'Which clustering algorithm partitions observations into k clusters by iteratively updating centroids?', 'K-Nearest Neighbors (KNN)', 'K-Means Clustering', 'Random Forest', 'Naive Bayes', 'b', 'K-Means groups data into k clusters by assigning samples to the nearest centroid and recomputing centroids.'],
-  ['Pattern Recognition', 'What is the primary objective of Principal Component Analysis (PCA)?', 'Supervised classification', 'Dimensionality reduction while maximizing variance retention', 'Generating pseudo-random samples', 'Training recurrent networks', 'b', 'PCA projects high-dimensional data onto orthogonal axes that maximize variance, reducing dimensionality.'],
-  ['Pattern Recognition', 'What phenomenon in pattern recognition describes exponential sparsity of data points as the number of features grows?', 'The Central Limit Theorem', 'The Curse of Dimensionality', 'The Law of Large Numbers', 'Bayesian Drift', 'b', 'The Curse of Dimensionality describes how space volume grows exponentially with dimensions, causing data to become sparse.']
+  ['Pattern Recognition', 'Which clustering algorithm partitions observations into k clusters by iteratively updating centroids?', 'K-Nearest Neighbors (KNN)', 'Naive Bayes', 'Random Forest', 'K-Means Clustering', 'd', 'K-Means groups data into k clusters by assigning samples to the nearest centroid and recomputing centroids.'],
+  ['Pattern Recognition', 'What is the primary objective of Principal Component Analysis (PCA)?', 'Dimensionality reduction while maximizing variance retention', 'Training recurrent networks', 'Generating pseudo-random samples', 'Supervised classification', 'a', 'PCA projects high-dimensional data onto orthogonal axes that maximize variance, reducing dimensionality.'],
+  ['Pattern Recognition', 'What phenomenon in pattern recognition describes exponential sparsity of data points as the number of features grows?', 'Bayesian Drift', 'The Curse of Dimensionality', 'The Central Limit Theorem', 'The Law of Large Numbers', 'b', 'The Curse of Dimensionality describes how space volume grows exponentially with dimensions, causing data to become sparse.']
 ];
 
 async function initDatabase() {
