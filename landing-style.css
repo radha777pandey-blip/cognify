@@ -684,3 +684,179 @@ section {
         gap: 20px;
     }
 }
+
+/* ===========================
+   Theme Toggle & Dark Theme
+   =========================== */
+
+.theme-toggle-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: #f1f5f9;
+    color: #1f2937;
+    border: 1px solid var(--border-color);
+    padding: 8px 16px;
+    border-radius: 999px;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 500;
+    transition: all 0.2s ease;
+    font-family: 'Poppins', sans-serif;
+}
+
+.theme-toggle-btn:hover {
+    background: #e2e8f0;
+    border-color: var(--primary-color);
+}
+
+/* Dark Theme Variables & Full Page Overrides */
+:root[data-theme="dark"],
+html[data-theme="dark"],
+html.dark-theme,
+body[data-theme="dark"],
+body.dark-theme,
+[data-theme="dark"] {
+    --text-dark: #f8fafc;
+    --text-light: #94a3b8;
+    --bg-light: #0f172a;
+    --bg-white: #0b0f19;
+    --border-color: #334155;
+    --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.4);
+    --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.5);
+    --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.6);
+    --shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.7);
+}
+
+html[data-theme="dark"] body,
+body[data-theme="dark"],
+body.dark-theme,
+[data-theme="dark"] body {
+    background-color: #0b0f19 !important;
+    color: #f8fafc !important;
+}
+
+[data-theme="dark"] .navbar,
+.dark-theme .navbar {
+    background: #111827 !important;
+    border-bottom: 1px solid #1f2937 !important;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5) !important;
+}
+
+[data-theme="dark"] .nav-menu a,
+.dark-theme .nav-menu a {
+    color: #e2e8f0 !important;
+}
+
+[data-theme="dark"] .nav-menu a:hover,
+.dark-theme .nav-menu a:hover {
+    color: #818cf8 !important;
+}
+
+[data-theme="dark"] .hero,
+.dark-theme .hero {
+    background-color: #0b0f19 !important;
+}
+
+[data-theme="dark"] .hero-title,
+.dark-theme .hero-title {
+    color: #f8fafc !important;
+}
+
+[data-theme="dark"] .hero-subtitle,
+.dark-theme .hero-subtitle {
+    color: #94a3b8 !important;
+}
+
+[data-theme="dark"] .section-title,
+.dark-theme .section-title {
+    color: #f8fafc !important;
+}
+
+[data-theme="dark"] .section-subtitle,
+.dark-theme .section-subtitle {
+    color: #94a3b8 !important;
+}
+
+[data-theme="dark"] .theme-toggle-btn,
+.dark-theme .theme-toggle-btn {
+    background: #1e293b !important;
+    color: #f8fafc !important;
+    border-color: #334155 !important;
+}
+
+[data-theme="dark"] .theme-toggle-btn:hover,
+.dark-theme .theme-toggle-btn:hover {
+    background: #334155 !important;
+    border-color: #818cf8 !important;
+}
+
+[data-theme="dark"] .features,
+.dark-theme .features {
+    background: #0f172a !important;
+}
+
+[data-theme="dark"] .how-it-works,
+.dark-theme .how-it-works {
+    background: #0b0f19 !important;
+}
+
+[data-theme="dark"] .feature-card,
+.dark-theme .feature-card,
+[data-theme="dark"] .step,
+.dark-theme .step,
+[data-theme="dark"] .floating-card,
+.dark-theme .floating-card {
+    background: #1e293b !important;
+    border-color: #334155 !important;
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45) !important;
+    color: #f8fafc !important;
+}
+
+[data-theme="dark"] .feature-card h3,
+.dark-theme .feature-card h3,
+[data-theme="dark"] .step h3,
+.dark-theme .step h3,
+[data-theme="dark"] .benefit-item h3,
+.dark-theme .benefit-item h3 {
+    color: #f8fafc !important;
+}
+
+[data-theme="dark"] .feature-card p,
+.dark-theme .feature-card p,
+[data-theme="dark"] .step p,
+.dark-theme .step p,
+[data-theme="dark"] .benefit-item p,
+.dark-theme .benefit-item p,
+[data-theme="dark"] .stat-item p,
+.dark-theme .stat-item p {
+    color: #94a3b8 !important;
+}
+
+[data-theme="dark"] .floating-card p,
+.dark-theme .floating-card p {
+    color: #f8fafc !important;
+}
+
+[data-theme="dark"] .benefit-icon,
+.dark-theme .benefit-icon {
+    background: linear-gradient(135deg, rgba(129, 140, 248, 0.2), rgba(244, 114, 182, 0.2)) !important;
+}
+
+[data-theme="dark"] .btn-secondary,
+.dark-theme .btn-secondary {
+    color: #818cf8 !important;
+    border-color: #818cf8 !important;
+}
+
+[data-theme="dark"] .btn-secondary:hover,
+.dark-theme .btn-secondary:hover {
+    background-color: #818cf8 !important;
+    color: #0b0f19 !important;
+}
+
+[data-theme="dark"] .hamburger span,
+.dark-theme .hamburger span {
+    background-color: #f8fafc !important;
+}
+

@@ -110,7 +110,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
 // ---------------- THEME TOGGLE (Dark / Light) ----------------
 function setupTheme() {
-  const savedTheme = localStorage.getItem('cognify_theme') || 'dark';
+  const savedTheme = localStorage.getItem('cognify_theme') || 'light';
   applyTheme(savedTheme);
 
   if (themeToggleBtn) {

@@ -10,7 +10,7 @@ const {
   generatePersonalizedRecommendation,
 } = require('./aiGenerator');
 
-dotenv.config();
+dotenv.config({ path: path.join(__dirname, '.env') });
 
 const app = express();
 const port = process.env.PORT || 3000;
@@ -99,6 +99,45 @@ app.post('/api/signin', async (req, res) => {
   } catch (error) {
     console.error('Signin error:', error);
     return res.status(500).json({ success: false, message: 'Server error while signing in.' });
+  }
+});
+
+app.post('/api/reset-password', async (req, res) => {
+  const { email, newPassword } = req.body;
+  if (!email || !newPassword) {
+    return res.status(400).json({ success: false, message: 'Please provide both email and new password.' });
+  }
+
+  const cleanEmail = email.trim();
+  const cleanPassword = typeof newPassword === 'string' ? newPassword.trim() : '';
+
+  if (cleanPassword.length < 4) {
+    return res.status(400).json({ success: false, message: 'Password must be at least 4 characters long.' });
+  }
+
+  try {
+    const [rows] = await pool.query(
+      'SELECT id, full_name, email FROM users WHERE email = ?',
+      [cleanEmail]
+    );
+
+    if (rows.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'No account registered with this email address.',
+      });
+    }
+
+    const hashedPassword = await bcrypt.hash(cleanPassword, 10);
+    await pool.query('UPDATE users SET password = ? WHERE email = ?', [hashedPassword, cleanEmail]);
+
+    return res.json({
+      success: true,
+      message: 'Password reset successfully! You can now sign in with your new password.',
+    });
+  } catch (error) {
+    console.error('Password reset error:', error);
+    return res.status(500).json({ success: false, message: 'Server error while resetting password.' });
   }
 });
 
@@ -757,14 +796,20 @@ app.post('/api/assessment/:id/submit-answer', async (req, res) => {
 
         return res.json({
           success: true,
+          status: 'gatekeeper_failed',
           is_correct: false,
           correct_option: correct_option.toLowerCase(),
           selected_option: selected_option ? String(selected_option).toLowerCase() : null,
           explanation,
           score: newScore,
           is_completed: true,
+          isCompleted: true,
           gatekeeper_failed: true,
+          gatekeeperFailed: true,
+          gatekeeper_passed: false,
+          gatekeeperPassed: false,
           gatekeeper_stopped: true,
+          gatekeeperStopped: true,
           stage: 'gatekeeper',
           missed_question: {
             id: expectedQuestionId,
@@ -778,6 +823,7 @@ app.post('/api/assessment/:id/submit-answer', async (req, res) => {
           },
           concept_needing_improvement: concept,
           starting_recommendation: recommendation,
+          startingRecommendation: recommendation,
         });
       }
 
@@ -862,11 +908,15 @@ app.post('/api/assessment/:id/submit-answer', async (req, res) => {
         explanation,
         score: newScore,
         is_completed: false,
+        isCompleted: false,
         gatekeeper_passed: true,
+        gatekeeperPassed: true,
         adaptive_unlocked: true,
         stage: 'adaptive',
         next_question_number: 4,
+        nextQuestionNumber: 4,
         total_questions: assessment.max_questions,
+        totalQuestions: assessment.max_questions,
       });
     }
 
@@ -1122,7 +1172,7 @@ app.get('/api/assessment/:id/summary', async (req, res) => {
       // Persist to MySQL for instant reload consistency
       try {
         await pool.query(
-          'UPDATE assessments SET skill_level = ?, concept_analysis = ?, personalized_recommendation = ? WHERE id = ?',
+          'UPDATE assessments SET status = "completed", completed_at = COALESCE(completed_at, NOW()), skill_level = ?, concept_analysis = ?, personalized_recommendation = ? WHERE id = ?',
           [
             personalizedRecommendation.skill_level || overallSkillLevel,
             JSON.stringify(conceptAnalysis),
@@ -1136,6 +1186,25 @@ app.get('/api/assessment/:id/summary', async (req, res) => {
     }
 
     const finalSkillLevel = personalizedRecommendation?.skill_level || overallSkillLevel;
+
+    const formattedReview = responses.map((r) => ({
+      order: r.question_order,
+      questionText: r.question_text,
+      options: {
+        a: r.option_a,
+        b: r.option_b,
+        c: r.option_c,
+        d: r.option_d,
+      },
+      selectedOption: r.selected_option,
+      correctOption: r.correct_option,
+      isCorrect: !!r.is_correct,
+      status: !r.selected_option ? 'timed_out' : (r.is_correct ? 'correct' : 'incorrect'),
+      explanation: r.explanation,
+      concept: r.concept || 'General',
+      difficulty: r.difficulty || 'basic',
+      timeTaken: r.time_taken_seconds,
+    }));
 
     return res.json({
       success: true,
@@ -1163,7 +1232,7 @@ app.get('/api/assessment/:id/summary', async (req, res) => {
         overallSkillLevel: finalSkillLevel,
         skillLevel: finalSkillLevel,
         maxQuestions: assessment.max_questions,
-        status: assessment.status,
+        status: 'completed',
         stage: assessment.stage,
         gatekeeperPassed: !!assessment.gatekeeper_passed,
         stoppedReason: assessment.stopped_reason,
@@ -1184,27 +1253,11 @@ app.get('/api/assessment/:id/summary', async (req, res) => {
         },
 
         createdAt: assessment.created_at,
-        completedAt: assessment.completed_at,
+        completedAt: assessment.completed_at || new Date(),
 
         // Answer Review (Phase 4 Requirement)
-        questionsReview: responses.map((r) => ({
-          order: r.question_order,
-          questionText: r.question_text,
-          options: {
-            a: r.option_a,
-            b: r.option_b,
-            c: r.option_c,
-            d: r.option_d,
-          },
-          selectedOption: r.selected_option,
-          correctOption: r.correct_option,
-          isCorrect: !!r.is_correct,
-          status: !r.selected_option ? 'timed_out' : (r.is_correct ? 'correct' : 'incorrect'),
-          explanation: r.explanation,
-          concept: r.concept || 'General',
-          difficulty: r.difficulty || 'basic',
-          timeTaken: r.time_taken_seconds,
-        })),
+        questionsReview: formattedReview,
+        reviewList: formattedReview,
       },
     });
   } catch (error) {

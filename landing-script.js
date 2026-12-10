@@ -171,3 +171,60 @@ if ('IntersectionObserver' in window) {
 }
 
 console.log('Cognify Landing Page Loaded Successfully!');
+
+// ==================== THEME TOGGLE (Dark / Light) ====================
+
+window.toggleLandingTheme = function() {
+    const current = document.documentElement.getAttribute('data-theme') || localStorage.getItem('cognify_theme') || 'light';
+    const next = current === 'dark' ? 'light' : 'dark';
+    applyTheme(next);
+};
+
+function setupTheme() {
+    const savedTheme = localStorage.getItem('cognify_theme') || 'light';
+    applyTheme(savedTheme);
+
+    const themeToggleBtn = document.getElementById('themeToggleBtn');
+    if (themeToggleBtn) {
+        themeToggleBtn.onclick = function(e) {
+            if (e) e.preventDefault();
+            window.toggleLandingTheme();
+        };
+    }
+}
+
+function applyTheme(theme) {
+    const target = theme === 'dark' ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', target);
+    document.documentElement.classList.remove('light-theme', 'dark-theme');
+    document.documentElement.classList.add(target + '-theme');
+    
+    if (document.body) {
+        document.body.setAttribute('data-theme', target);
+        document.body.classList.remove('light-theme', 'dark-theme');
+        document.body.classList.add(target + '-theme');
+    }
+    
+    localStorage.setItem('cognify_theme', target);
+    
+    const themeIcon = document.getElementById('themeIcon');
+    const themeLabel = document.getElementById('themeLabel');
+    if (themeIcon && themeLabel) {
+        if (target === 'dark') {
+            themeIcon.className = 'fas fa-moon';
+            themeLabel.textContent = 'Dark';
+        } else {
+            themeIcon.className = 'fas fa-sun';
+            themeLabel.textContent = 'Light';
+        }
+    }
+}
+
+// Initialize theme once on load
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', setupTheme);
+} else {
+    setupTheme();
+}
+
+
