@@ -1,20 +1,124 @@
 const mysql = require('mysql2/promise');
 const dotenv = require('dotenv');
+const fs = require('fs');
 const path = require('path');
 
 dotenv.config({ path: path.join(__dirname, '.env') });
 
-const dbConfig = {
-  host: process.env.DB_HOST || 'localhost',
-  user: process.env.DB_USER || 'root',
-  password: process.env.DB_PASSWORD || '',
-  database: process.env.DB_NAME || 'learnmate',
-  waitForConnections: true,
-  connectionLimit: 10,
-  queueLimit: 0,
-};
+function parseBooleanEnv(value) {
+  if (value === undefined || value === null || value === '') return undefined;
+  const normalized = String(value).trim().toLowerCase();
+  if (['true', '1', 'yes', 'required', 'on'].includes(normalized)) return true;
+  if (['false', '0', 'no', 'off', 'disable', 'disabled'].includes(normalized)) return false;
+  return undefined;
+}
 
+function resolveSslCa() {
+  const inlineOrPath = process.env.DB_SSL_CA || process.env.DB_CA_CERT;
+  if (!inlineOrPath) return undefined;
+
+  const trimmed = inlineOrPath.trim();
+  if (!trimmed) return undefined;
+
+  if (trimmed.includes('-----BEGIN CERTIFICATE-----')) {
+    return trimmed.replace(/\\n/g, '\n');
+  }
+
+  const resolvedPath = path.isAbsolute(trimmed) ? trimmed : path.resolve(__dirname, trimmed);
+  if (fs.existsSync(resolvedPath)) {
+    return fs.readFileSync(resolvedPath, 'utf8');
+  }
+
+  return undefined;
+}
+
+function buildDbConfig() {
+  const databaseUrl = process.env.DATABASE_URL ? process.env.DATABASE_URL.trim() : '';
+
+  let host = process.env.DB_HOST || 'localhost';
+  let port = Number(process.env.DB_PORT) || 3306;
+  let user = process.env.DB_USER || 'root';
+  let password = process.env.DB_PASSWORD || '';
+  let database = process.env.DB_NAME || 'learnmate';
+  let urlSslHint;
+
+  if (databaseUrl) {
+    const parsed = new URL(databaseUrl);
+    host = parsed.hostname || host;
+    port = parsed.port ? Number(parsed.port) : port;
+    user = parsed.username ? decodeURIComponent(parsed.username) : user;
+    password = parsed.password ? decodeURIComponent(parsed.password) : password;
+    const dbPath = parsed.pathname ? parsed.pathname.replace(/^\//, '') : '';
+    if (dbPath) database = dbPath;
+
+    const sslParam = parsed.searchParams.get('ssl') || parsed.searchParams.get('ssl-mode') || parsed.searchParams.get('sslaccept');
+    if (sslParam) {
+      const lower = sslParam.toLowerCase();
+      if (['false', '0', 'disabled', 'disable'].includes(lower)) {
+        urlSslHint = false;
+      } else {
+        urlSslHint = true;
+      }
+    }
+  }
+
+  const explicitSsl = parseBooleanEnv(process.env.DB_SSL);
+  const sslCa = resolveSslCa();
+  const isLocalHost = ['localhost', '127.0.0.1', '::1'].includes(String(host).toLowerCase());
+  const isCloudTlsDefault = String(host).toLowerCase().includes('.tidbcloud.com');
+
+  const useSsl =
+    explicitSsl !== undefined
+      ? explicitSsl
+      : urlSslHint !== undefined
+        ? urlSslHint
+        : Boolean(sslCa) || (!isLocalHost && isCloudTlsDefault);
+
+  const config = {
+    host,
+    port,
+    user,
+    password,
+    database,
+    waitForConnections: true,
+    connectionLimit: Math.max(Number(process.env.DB_POOL_LIMIT) || 10, 1),
+    queueLimit: 0,
+    enableKeepAlive: true,
+    keepAliveInitialDelay: 0,
+    connectTimeout: Math.max(Number(process.env.DB_CONNECT_TIMEOUT_MS) || 10000, 1000),
+    charset: 'utf8mb4',
+  };
+
+  if (useSsl) {
+    const rejectUnauthorized = parseBooleanEnv(process.env.DB_SSL_REJECT_UNAUTHORIZED);
+    config.ssl = {
+      minVersion: 'TLSv1.2',
+      rejectUnauthorized: rejectUnauthorized !== undefined ? rejectUnauthorized : true,
+      ...(sslCa ? { ca: sslCa } : {}),
+    };
+  }
+
+  return config;
+}
+
+const dbConfig = buildDbConfig();
 const pool = mysql.createPool(dbConfig);
+
+const rawPool = pool.pool || pool;
+if (rawPool && typeof rawPool.on === 'function') {
+  rawPool.on('error', (err) => {
+    console.error('MySQL/TiDB pool error:', err.code || err.message);
+  });
+}
+
+async function checkDatabaseConnection() {
+  await pool.query('SELECT 1 AS ok');
+  return true;
+}
+
+async function closeDatabase() {
+  await pool.end();
+}
 
 const questionsCatalog = [
   // --- PYTHON ---
@@ -88,6 +192,13 @@ const questionsCatalog = [
   ['Pattern Recognition', 'What phenomenon in pattern recognition describes exponential sparsity of data points as the number of features grows?', 'Bayesian Drift', 'The Curse of Dimensionality', 'The Central Limit Theorem', 'The Law of Large Numbers', 'b', 'The Curse of Dimensionality describes how space volume grows exponentially with dimensions, causing data to become sparse.']
 ];
 
+async function ensureIndex(connection, tableName, indexName, columnsSql) {
+  const [indexes] = await connection.query(`SHOW INDEX FROM \`${tableName}\` WHERE Key_name = ?`, [indexName]);
+  if (indexes.length === 0) {
+    await connection.query(`CREATE INDEX \`${indexName}\` ON \`${tableName}\` (${columnsSql})`);
+  }
+}
+
 async function initDatabase() {
   const connection = await pool.getConnection();
   try {
@@ -99,7 +210,7 @@ async function initDatabase() {
         email VARCHAR(100) NOT NULL UNIQUE,
         password VARCHAR(255) NOT NULL,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-      )
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
     `);
 
     // 2. questions table
@@ -117,22 +228,24 @@ async function initDatabase() {
         concept VARCHAR(100) DEFAULT 'General',
         difficulty VARCHAR(50) DEFAULT 'basic',
         is_ai_generated BOOLEAN DEFAULT FALSE,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-      )
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        INDEX idx_questions_skill (skill)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
     `);
 
     // Ensure columns exist on existing table
     const [cols] = await connection.query('DESCRIBE questions');
     const existingCols = new Set(cols.map((c) => c.Field));
     if (!existingCols.has('concept')) {
-      await connection.query('ALTER TABLE questions ADD COLUMN concept VARCHAR(100) DEFAULT "General"');
+      await connection.query("ALTER TABLE questions ADD COLUMN concept VARCHAR(100) DEFAULT 'General'");
     }
     if (!existingCols.has('difficulty')) {
-      await connection.query('ALTER TABLE questions ADD COLUMN difficulty VARCHAR(50) DEFAULT "basic"');
+      await connection.query("ALTER TABLE questions ADD COLUMN difficulty VARCHAR(50) DEFAULT 'basic'");
     }
     if (!existingCols.has('is_ai_generated')) {
       await connection.query('ALTER TABLE questions ADD COLUMN is_ai_generated BOOLEAN DEFAULT FALSE');
     }
+    await ensureIndex(connection, 'questions', 'idx_questions_skill', 'skill');
 
     // 3. assessments table
     await connection.query(`
@@ -151,46 +264,56 @@ async function initDatabase() {
         starting_recommendation TEXT NULL,
         adaptive_history JSON NULL,
         question_ids JSON NULL,
+        skill_level VARCHAR(50) NULL,
+        concept_analysis JSON NULL,
+        personalized_recommendation JSON NULL,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         completed_at TIMESTAMP NULL,
+        INDEX idx_assessments_user_created (user_id, created_at),
+        INDEX idx_assessments_status (status),
         FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
-      )
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
     `);
 
     // Ensure columns exist on existing assessments table
     const [assCols] = await connection.query('DESCRIBE assessments');
-    const existingAssCols = new Set(assCols.map((c) => c.Field));
+    const assColMap = new Map(assCols.map((c) => [c.Field, c]));
 
-    // Modify status from enum to VARCHAR(50) to support 'gatekeeper_failed'
-    await connection.query('ALTER TABLE assessments MODIFY COLUMN status VARCHAR(50) DEFAULT "in_progress"');
-
-    if (!existingAssCols.has('stage')) {
-      await connection.query('ALTER TABLE assessments ADD COLUMN stage VARCHAR(50) DEFAULT "gatekeeper"');
+    // Modify status from legacy enum to VARCHAR(50) only if needed
+    const statusCol = assColMap.get('status');
+    if (statusCol && !String(statusCol.Type).toLowerCase().startsWith('varchar(50)')) {
+      await connection.query("ALTER TABLE assessments MODIFY COLUMN status VARCHAR(50) DEFAULT 'in_progress'");
     }
-    if (!existingAssCols.has('max_questions')) {
+
+    if (!assColMap.has('stage')) {
+      await connection.query("ALTER TABLE assessments ADD COLUMN stage VARCHAR(50) DEFAULT 'gatekeeper'");
+    }
+    if (!assColMap.has('max_questions')) {
       await connection.query('ALTER TABLE assessments ADD COLUMN max_questions INT DEFAULT 10');
     }
-    if (!existingAssCols.has('gatekeeper_passed')) {
+    if (!assColMap.has('gatekeeper_passed')) {
       await connection.query('ALTER TABLE assessments ADD COLUMN gatekeeper_passed BOOLEAN DEFAULT FALSE');
     }
-    if (!existingAssCols.has('stopped_reason')) {
+    if (!assColMap.has('stopped_reason')) {
       await connection.query('ALTER TABLE assessments ADD COLUMN stopped_reason VARCHAR(255) NULL');
     }
-    if (!existingAssCols.has('starting_recommendation')) {
+    if (!assColMap.has('starting_recommendation')) {
       await connection.query('ALTER TABLE assessments ADD COLUMN starting_recommendation TEXT NULL');
     }
-    if (!existingAssCols.has('adaptive_history')) {
+    if (!assColMap.has('adaptive_history')) {
       await connection.query('ALTER TABLE assessments ADD COLUMN adaptive_history JSON NULL');
     }
-    if (!existingAssCols.has('skill_level')) {
+    if (!assColMap.has('skill_level')) {
       await connection.query('ALTER TABLE assessments ADD COLUMN skill_level VARCHAR(50) NULL');
     }
-    if (!existingAssCols.has('concept_analysis')) {
+    if (!assColMap.has('concept_analysis')) {
       await connection.query('ALTER TABLE assessments ADD COLUMN concept_analysis JSON NULL');
     }
-    if (!existingAssCols.has('personalized_recommendation')) {
+    if (!assColMap.has('personalized_recommendation')) {
       await connection.query('ALTER TABLE assessments ADD COLUMN personalized_recommendation JSON NULL');
     }
+    await ensureIndex(connection, 'assessments', 'idx_assessments_user_created', 'user_id, created_at');
+    await ensureIndex(connection, 'assessments', 'idx_assessments_status', 'status');
 
     // 4. assessment_responses table
     await connection.query(`
@@ -203,10 +326,12 @@ async function initDatabase() {
         is_correct BOOLEAN NOT NULL DEFAULT FALSE,
         time_taken_seconds INT NULL,
         answered_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        INDEX idx_responses_assessment_order (assessment_id, question_order),
         FOREIGN KEY (assessment_id) REFERENCES assessments(id) ON DELETE CASCADE,
         FOREIGN KEY (question_id) REFERENCES questions(id) ON DELETE CASCADE
-      )
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
     `);
+    await ensureIndex(connection, 'assessment_responses', 'idx_responses_assessment_order', 'assessment_id, question_order');
 
     // Check existing skills in questions table to seed missing ones
     const [existingRows] = await connection.query('SELECT DISTINCT skill FROM questions');
@@ -227,7 +352,7 @@ async function initDatabase() {
       console.log(`Successfully seeded ${seededCount} new questions into the database.`);
     }
   } catch (error) {
-    console.error('Error during initDatabase:', error);
+    console.error('Error during initDatabase:', error.code || error.message);
     throw error;
   } finally {
     connection.release();
@@ -237,4 +362,6 @@ async function initDatabase() {
 module.exports = {
   pool,
   initDatabase,
+  checkDatabaseConnection,
+  closeDatabase,
 };

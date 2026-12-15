@@ -1,10 +1,14 @@
 {
-  "name": "modern-login-page",
+  "name": "cognify",
   "version": "1.0.0",
-  "description": "Modern login/signup page with Express and MySQL backend",
+  "description": "Cognify adaptive technical skill evaluation and AI learning roadmap platform",
   "main": "server.js",
+  "engines": {
+    "node": ">=18.0.0"
+  },
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "check": "node --check server.js && node --check db.js && node --check auth.js && node --check aiGenerator.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

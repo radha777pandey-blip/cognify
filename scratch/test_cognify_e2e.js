@@ -35,6 +35,8 @@ const USER2 = {
 let db;
 let user1Id;
 let user2Id;
+let user1Token;
+let user2Token;
 
 let failedAssessmentId;
 let completedAssessmentId;
@@ -277,6 +279,7 @@ function parseJson(value, fallback = null) {
 async function submitAnswer({
   assessmentId,
   userId,
+  token,
   questionId,
   selectedOption,
   scoreTamper = false,
@@ -297,23 +300,25 @@ async function submitAnswer({
     `/api/assessment/${assessmentId}/submit-answer`,
     body,
     {
-      "x-user-id": String(userId),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(userId ? { "x-user-id": String(userId) } : {}),
     }
   );
 }
 
-async function getCurrentQuestion(assessmentId, userId) {
+async function getCurrentQuestion(assessmentId, userId, token) {
   return api(
     "GET",
     `/api/assessment/${assessmentId}/current`,
     undefined,
     {
-      "x-user-id": String(userId),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(userId ? { "x-user-id": String(userId) } : {}),
     }
   );
 }
 
-async function startAssessment(userId, skill = "JavaScript") {
+async function startAssessment(userId, skill = "JavaScript", token = undefined) {
   return api(
     "POST",
     "/api/assessment/start",
@@ -323,7 +328,8 @@ async function startAssessment(userId, skill = "JavaScript") {
       maxQuestions: 5,
     },
     {
-      "x-user-id": String(userId),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(userId ? { "x-user-id": String(userId) } : {}),
     }
   );
 }
@@ -468,6 +474,20 @@ async function runTests() {
     "Authentication route is reachable"
   );
 
+  const health = await api("GET", "/api/health");
+
+  assert(
+    health.status === 200 && health.data?.status === "ok" && health.data?.database === "connected",
+    "Health-check endpoint reports server and database healthy"
+  );
+
+  const blockedServerSource = await api("GET", "/server.js");
+
+  assert(
+    blockedServerSource.status === 404 || blockedServerSource.status === 403,
+    "Backend source files are not exposed via static middleware"
+  );
+
   // ------------------------------------------------------------
   // SIGNUP
   // ------------------------------------------------------------
@@ -537,6 +557,24 @@ async function runTests() {
     "Signin returns the correct user ID"
   );
 
+  user1Token = validSignin.data?.token || null;
+
+  assert(
+    typeof user1Token === "string" && user1Token.length > 20,
+    "Signin issues a signed session token"
+  );
+
+  const signin2 = await api("POST", "/api/signin", {
+    email: USER2.email,
+    password: USER2.password,
+  });
+  user2Token = signin2.data?.token || null;
+
+  assert(
+    signin2.status === 200 && typeof user2Token === "string",
+    "User 2 signin succeeds and returns a session token"
+  );
+
   const invalidSignin = await api("POST", "/api/signin", {
     email: USER1.email,
     password: "DefinitelyWrongPassword!",
@@ -553,9 +591,28 @@ async function runTests() {
 
   section("5. USER PROFILE");
 
+  const unauthProfile = await api("GET", `/api/user/${user1Id}/profile`);
+  assert(
+    unauthProfile.status === 401,
+    "Unauthenticated profile access is rejected with HTTP 401"
+  );
+
+  const crossUserProfile = await api(
+    "GET",
+    `/api/user/${user1Id}/profile`,
+    undefined,
+    { Authorization: `Bearer ${user2Token}` }
+  );
+  assert(
+    crossUserProfile.status === 403,
+    "Cross-user profile access is rejected with HTTP 403"
+  );
+
   const profileBefore = await api(
     "GET",
-    `/api/user/${user1Id}/profile`
+    `/api/user/${user1Id}/profile`,
+    undefined,
+    { Authorization: `Bearer ${user1Token}` }
   );
 
   assert(
@@ -630,7 +687,7 @@ async function runTests() {
 
   section("7. GATEKEEPER - FAILURE PATH");
 
-  const failedStart = await startAssessment(user1Id, "JavaScript");
+  const failedStart = await startAssessment(user1Id, "JavaScript", user1Token);
 
   assert(
     failedStart.status === 200 && failedStart.data?.success === true,
@@ -686,6 +743,7 @@ async function runTests() {
   const failedSubmit = await submitAnswer({
     assessmentId: failedAssessmentId,
     userId: user1Id,
+    token: user1Token,
     questionId: failedQuestionId,
     selectedOption: wrong,
   });
@@ -733,6 +791,7 @@ async function runTests() {
     `/api/assessment/${failedAssessmentId}/current`,
     undefined,
     {
+      Authorization: `Bearer ${user2Token}`,
       "x-user-id": String(user2Id),
     }
   );
@@ -760,7 +819,8 @@ async function runTests() {
 
   const successfulStart = await startAssessment(
     user1Id,
-    "JavaScript"
+    "JavaScript",
+    user1Token
   );
 
   assert(
@@ -809,7 +869,8 @@ async function runTests() {
 
     const current = await getCurrentQuestion(
       completedAssessmentId,
-      user1Id
+      user1Id,
+      user1Token
     );
 
     assert(
@@ -853,6 +914,7 @@ async function runTests() {
     const submit = await submitAnswer({
       assessmentId: completedAssessmentId,
       userId: user1Id,
+      token: user1Token,
       questionId,
       selectedOption: correct,
       scoreTamper: attempt === 0,
@@ -877,6 +939,7 @@ async function runTests() {
       const duplicate = await submitAnswer({
         assessmentId: completedAssessmentId,
         userId: user1Id,
+        token: user1Token,
         questionId,
         selectedOption: correct,
       });
@@ -995,6 +1058,7 @@ async function runTests() {
     `/api/assessment/${completedAssessmentId}/summary`,
     undefined,
     {
+      Authorization: `Bearer ${user1Token}`,
       "x-user-id": String(user1Id),
     }
   );
@@ -1139,6 +1203,7 @@ async function runTests() {
     `/api/assessment/${completedAssessmentId}/summary`,
     undefined,
     {
+      Authorization: `Bearer ${user1Token}`,
       "x-user-id": String(user1Id),
     }
   );
@@ -1223,7 +1288,11 @@ async function runTests() {
 
   const profileAfter = await api(
     "GET",
-    `/api/user/${user1Id}/profile`
+    `/api/user/${user1Id}/profile`,
+    undefined,
+    {
+      Authorization: `Bearer ${user1Token}`,
+    }
   );
 
   assert(
@@ -1265,6 +1334,7 @@ async function runTests() {
     `/api/assessment/${completedAssessmentId}/summary`,
     undefined,
     {
+      Authorization: `Bearer ${user2Token}`,
       "x-user-id": String(user2Id),
     }
   );

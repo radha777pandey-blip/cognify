@@ -575,7 +575,7 @@ const dynamicSkillPools = {
         C: '5',
         D: '3',
       },
-      correct_answer: 'C',
+      correct_answer: 'B',
       explanation: '10 % 3 = 1 and 10 // 3 = 3. Therefore, 1 + 3 = 4.',
       concept: 'Arithmetic Operators',
       difficulty: 'intermediate',
@@ -6135,18 +6135,107 @@ const dynamicSkillPools = {
   ],
 };
 
+let geminiRateLimitUntil = 0;
+
+function getConfiguredGeminiApiKey() {
+  const key = (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '').trim();
+  if (!key || key.length < 10 || key.toLowerCase().includes('your_')) {
+    return '';
+  }
+  return key;
+}
+
+function getConfiguredGeminiModel() {
+  return (process.env.GEMINI_MODEL || 'gemini-flash-latest').trim();
+}
+
+async function callGeminiGenerateContent({
+  prompt,
+  temperature = 0.7,
+  maxOutputTokens,
+  jsonMode = true,
+  timeoutMs = 6500,
+}) {
+  const apiKey = getConfiguredGeminiApiKey();
+  if (!apiKey) {
+    const err = new Error('Gemini API key is not configured.');
+    err.nonRetryable = true;
+    throw err;
+  }
+
+  if (Date.now() < geminiRateLimitUntil) {
+    const err = new Error('Gemini API temporarily in rate-limit cooldown; using local fallback.');
+    err.nonRetryable = true;
+    throw err;
+  }
+
+  const model = getConfiguredGeminiModel();
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+  const effectiveTimeout = Math.max(Number(process.env.GEMINI_TIMEOUT_MS) || timeoutMs, 1500);
+
+  const generationConfig = { temperature };
+  if (jsonMode) generationConfig.responseMimeType = 'application/json';
+  if (maxOutputTokens) generationConfig.maxOutputTokens = maxOutputTokens;
+
+  let response;
+  try {
+    response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': apiKey,
+      },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig,
+      }),
+      signal: AbortSignal.timeout(effectiveTimeout),
+    });
+  } catch (networkErr) {
+    const err = new Error(`Gemini request failed (${networkErr.name || 'NetworkError'})`);
+    if (networkErr.name === 'TimeoutError' || networkErr.name === 'AbortError') {
+      err.isTimeout = true;
+    }
+    throw err;
+  }
+
+  if (!response.ok) {
+    if (response.status === 429) {
+      geminiRateLimitUntil = Date.now() + 60_000;
+    }
+    const err = new Error(`Gemini API returned status ${response.status}`);
+    if ([400, 401, 403, 404, 429].includes(response.status)) {
+      err.nonRetryable = true;
+    }
+    throw err;
+  }
+
+  const result = await response.json();
+  const rawText = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+  if (!rawText) {
+    throw new Error('Empty response from Gemini API.');
+  }
+
+  if (!jsonMode) {
+    return rawText.trim();
+  }
+
+  const cleaned = rawText.replace(/```json/gi, '').replace(/```/g, '').trim();
+  return JSON.parse(cleaned);
+}
+
 /**
  * Gatekeeper Question Generator (Generates exactly 3 basic questions)
  */
 async function generateQuestionsForSkill(skill, seenQuestionTexts = []) {
-  const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
+  const apiKey = getConfiguredGeminiApiKey();
 
   if (apiKey) {
     const maxRetries = 2;
     for (let attempt = 1; attempt <= maxRetries; attempt++) {
       try {
         console.log(`[AI Generator] Requesting Gatekeeper questions for "${skill}" (Attempt ${attempt}/${maxRetries})...`);
-        const data = await callGeminiGatekeeperAPI(skill, apiKey, seenQuestionTexts);
+        const data = await callGeminiGatekeeperAPI(skill, seenQuestionTexts);
 
         const validation = validateQuestionsResponse(data, skill);
         if (validation.valid) {
@@ -6157,6 +6246,7 @@ async function generateQuestionsForSkill(skill, seenQuestionTexts = []) {
         }
       } catch (err) {
         console.warn(`[AI Generator] Attempt ${attempt} failed: ${err.message}`);
+        if (err.nonRetryable || err.isTimeout) break;
       }
     }
   }
@@ -6167,9 +6257,7 @@ async function generateQuestionsForSkill(skill, seenQuestionTexts = []) {
 /**
  * Calls Gemini API for 3 Basic Gatekeeper Questions
  */
-async function callGeminiGatekeeperAPI(skill, apiKey, seenQuestionTexts = []) {
-  const model = process.env.GEMINI_MODEL || 'gemini-flash-latest';
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+async function callGeminiGatekeeperAPI(skill, seenQuestionTexts = []) {
   const seenNotice =
     seenQuestionTexts && seenQuestionTexts.length > 0
       ? `Do NOT ask questions about these recently seen prompts:\n- ${seenQuestionTexts.slice(-6).join('\n- ')}\n`
@@ -6202,33 +6290,19 @@ Return ONLY valid JSON matching this schema:
 }
 `;
 
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      contents: [{ parts: [{ text: prompt }] }],
-      generationConfig: { responseMimeType: 'application/json', temperature: 0.75 },
-    }),
-    signal: AbortSignal.timeout(8000),
+  return callGeminiGenerateContent({
+    prompt,
+    temperature: 0.75,
+    jsonMode: true,
+    timeoutMs: 6500,
   });
-
-  if (!response.ok) {
-    const errorText = await response.text();
-    throw new Error(`Gemini API error ${response.status}: ${errorText}`);
-  }
-
-  const result = await response.json();
-  const rawText = result?.candidates?.[0]?.content?.parts?.[0]?.text;
-  if (!rawText) throw new Error('Empty response from Gemini API.');
-  const cleaned = rawText.replace(/```json/gi, '').replace(/```/g, '').trim();
-  return JSON.parse(cleaned);
 }
 
 /**
  * Generates an AI-tailored starting recommendation when a student fails the gatekeeper
  */
 async function generateGatekeeperRecommendation(skill, missedConcept, missedQuestion = {}) {
-  const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
+  const apiKey = getConfiguredGeminiApiKey();
 
   if (apiKey) {
     try {
@@ -6241,24 +6315,14 @@ Explanation: "${exp}"
 
 Provide a concise, motivating, 2-sentence educational starting recommendation advising the student on specifically what foundational topics to review before attempting the full assessment again. Return plain text only without quotes.
 `;
-      const model = process.env.GEMINI_MODEL || 'gemini-flash-latest';
-      const response = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: prompt }] }],
-            generationConfig: { temperature: 0.7, maxOutputTokens: 120 },
-          }),
-          signal: AbortSignal.timeout(6000),
-        }
-      );
-      if (response.ok) {
-        const json = await response.json();
-        const text = json?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
-        if (text && text.length > 10) return text;
-      }
+      const text = await callGeminiGenerateContent({
+        prompt,
+        temperature: 0.7,
+        maxOutputTokens: 120,
+        jsonMode: false,
+        timeoutMs: 5500,
+      });
+      if (text && text.length > 10) return text;
     } catch (e) {
       console.warn('Gemini recommendation call failed, using domain fallback:', e.message);
     }
@@ -6293,7 +6357,7 @@ Provide a concise, motivating, 2-sentence educational starting recommendation ad
  * Evaluates concept-wise history and dynamically generates the single next question.
  */
 async function generateNextAdaptiveQuestion({ skill, history = [], previousQuestionTexts = [] }) {
-  const apiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
+  const apiKey = getConfiguredGeminiApiKey();
 
   // Aggregate concept-wise performance
   const conceptStats = {};
@@ -6351,7 +6415,6 @@ async function generateNextAdaptiveQuestion({ skill, history = [], previousQuest
       console.log(`[Adaptive Engine] Requesting dynamic adaptive question for "${skill}" from Gemini API...`);
       const aiResult = await callGeminiAdaptiveAPI(
         skill,
-        apiKey,
         history,
         conceptStats,
         targetConcept,
@@ -6378,10 +6441,7 @@ async function generateNextAdaptiveQuestion({ skill, history = [], previousQuest
 /**
  * Calls Gemini API for a single concept-wise adaptive question
  */
-async function callGeminiAdaptiveAPI(skill, apiKey, history, conceptStats, targetConcept, targetDifficulty, previousQuestionTexts) {
-  const model = process.env.GEMINI_MODEL || 'gemini-flash-latest';
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
-
+async function callGeminiAdaptiveAPI(skill, history, conceptStats, targetConcept, targetDifficulty, previousQuestionTexts) {
   const historySummary = history
     .slice(-5)
     .map((h, i) => `Q${i + 1}: Concept "${h.concept}", Difficulty: "${h.difficulty}", Correct: ${h.is_correct}`)
@@ -6423,26 +6483,12 @@ ${prevPrompts}
 }
 `;
 
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      contents: [{ parts: [{ text: prompt }] }],
-      generationConfig: { responseMimeType: 'application/json', temperature: 0.8 },
-    }),
-    signal: AbortSignal.timeout(8000),
+  return callGeminiGenerateContent({
+    prompt,
+    temperature: 0.8,
+    jsonMode: true,
+    timeoutMs: 6500,
   });
-
-  if (!response.ok) {
-    const errorText = await response.text();
-    throw new Error(`Gemini API error ${response.status}: ${errorText}`);
-  }
-
-  const result = await response.json();
-  const rawText = result?.candidates?.[0]?.content?.parts?.[0]?.text;
-  if (!rawText) throw new Error('Empty response from Gemini API.');
-  const cleaned = rawText.replace(/```json/gi, '').replace(/```/g, '').trim();
-  return JSON.parse(cleaned);
 }
 
 /**
@@ -6701,14 +6747,11 @@ async function generatePersonalizedRecommendation({
   userHistory = [],
   questionsReview = [],
 }) {
-  const GEMINI_API_KEY = process.env.GEMINI_API_KEY || '';
-  const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-flash-latest';
-  const GEMINI_API_URL = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${GEMINI_API_KEY}`;
+  const apiKey = getConfiguredGeminiApiKey();
 
-  if (GEMINI_API_KEY && GEMINI_API_KEY.trim().length > 10) {
+  if (apiKey) {
     try {
       const rec = await callGeminiForRecommendation(
-        GEMINI_API_URL,
         skill,
         overallStats,
         conceptAnalysis,
@@ -6735,7 +6778,7 @@ async function generatePersonalizedRecommendation({
   });
 }
 
-async function callGeminiForRecommendation(url, skill, overallStats, conceptAnalysis, userHistory, questionsReview) {
+async function callGeminiForRecommendation(skill, overallStats, conceptAnalysis, userHistory, questionsReview) {
   const conceptText = conceptAnalysis
     .map((c) => `- ${c.concept}: ${c.correct}/${c.attempted} correct (${c.accuracy}%) — Level: ${c.performanceLevel}`)
     .join('\n');
@@ -6802,26 +6845,12 @@ CRITICAL INSTRUCTIONS:
 }
 `;
 
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      contents: [{ parts: [{ text: prompt }] }],
-      generationConfig: { responseMimeType: 'application/json', temperature: 0.6 },
-    }),
-    signal: AbortSignal.timeout(9000),
+  return callGeminiGenerateContent({
+    prompt,
+    temperature: 0.6,
+    jsonMode: true,
+    timeoutMs: 8000,
   });
-
-  if (!response.ok) {
-    const errorText = await response.text();
-    throw new Error(`Gemini API error ${response.status}: ${errorText}`);
-  }
-
-  const result = await response.json();
-  const rawText = result?.candidates?.[0]?.content?.parts?.[0]?.text;
-  if (!rawText) throw new Error('Empty response from Gemini API.');
-  const cleaned = rawText.replace(/```json/gi, '').replace(/```/g, '').trim();
-  return JSON.parse(cleaned);
 }
 
 /**

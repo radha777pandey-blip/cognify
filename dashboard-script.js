@@ -59,6 +59,11 @@ function setupSignOut() {
       link.addEventListener('click', () => {
         localStorage.removeItem('cognifyUser');
         sessionStorage.removeItem('cognify_assessment_id');
+        fetch('/api/signout', {
+          method: 'POST',
+          credentials: 'same-origin',
+          keepalive: true,
+        }).catch(() => {});
       });
     }
   });
@@ -110,9 +115,19 @@ async function loadUserProfileAndTelemetry() {
   // Fetch authentic user profile and assessments telemetry
   try {
     const response = await fetch(`/api/user/${storedUser.id}/profile`, {
+      credentials: 'same-origin',
       headers: { 'x-user-id': String(storedUser.id) },
     });
     const data = await response.json();
+
+    if (response.status === 401 || response.status === 403) {
+      localStorage.removeItem('cognifyUser');
+      if (userNavName) userNavName.textContent = 'Guest Learner';
+      if (userAvatar) userAvatar.textContent = 'G';
+      if (greetingEl) greetingEl.textContent = 'Welcome to Cognify';
+      renderGuestState();
+      return;
+    }
 
     if (!data.success || !data.profile) {
       renderGuestState();

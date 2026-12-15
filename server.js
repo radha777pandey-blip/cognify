@@ -2,7 +2,14 @@ const express = require('express');
 const bcrypt = require('bcryptjs');
 const path = require('path');
 const dotenv = require('dotenv');
-const { pool, initDatabase } = require('./db');
+const { pool, initDatabase, checkDatabaseConnection, closeDatabase } = require('./db');
+const {
+  signSessionToken,
+  authenticateMiddleware,
+  setSessionCookie,
+  clearSessionCookie,
+  createRateLimiter,
+} = require('./auth');
 const {
   generateQuestionsForSkill,
   generateNextAdaptiveQuestion,
@@ -13,11 +20,114 @@ const {
 dotenv.config({ path: path.join(__dirname, '.env') });
 
 const app = express();
-const port = process.env.PORT || 3000;
+const port = Number(process.env.PORT) || 3000;
 
-app.use(express.json());
+if (process.env.TRUST_PROXY !== 'false') {
+  app.set('trust proxy', 1);
+}
 
-// Serve landing page as home route (before static middleware)
+app.disable('x-powered-by');
+
+// Parse configured CORS allowlist (comma-separated origins)
+const allowedCorsOrigins = new Set(
+  (process.env.CORS_ORIGIN || '')
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean)
+);
+
+app.use((req, res, next) => {
+  const origin = req.headers.origin;
+  if (origin) {
+    const sameOriginHost = req.headers.host ? `${req.protocol}://${req.headers.host}` : '';
+    const isAllowed = origin === sameOriginHost || allowedCorsOrigins.has(origin);
+    res.setHeader('Vary', 'Origin');
+    if (isAllowed) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Access-Control-Allow-Credentials', 'true');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, x-user-id');
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    }
+    if (req.method === 'OPTIONS') {
+      return isAllowed ? res.sendStatus(204) : res.sendStatus(403);
+    }
+  }
+
+  // Baseline security headers
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Content-Security-Policy', "frame-ancestors 'none'");
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), geolocation=(), microphone=()');
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
+  res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+
+  if (req.secure) {
+    res.setHeader('Strict-Transport-Security', 'max-age=300; includeSubDomains');
+  }
+
+  return next();
+});
+
+app.use(express.json({ limit: '100kb' }));
+app.use((err, req, res, next) => {
+  if (err && err.type === 'entity.parse.failed') {
+    return res.status(400).json({ success: false, message: 'Invalid JSON request body.' });
+  }
+  return next(err);
+});
+
+app.use('/api', (req, res, next) => {
+  res.setHeader('Cache-Control', 'no-store');
+  next();
+});
+
+app.use(authenticateMiddleware);
+
+// ==================== HEALTH CHECK ====================
+
+async function handleHealthCheck(_req, res) {
+  try {
+    await checkDatabaseConnection();
+    return res.status(200).json({
+      success: true,
+      status: 'ok',
+      database: 'connected',
+      uptimeSeconds: Math.floor(process.uptime()),
+      timestamp: new Date().toISOString(),
+    });
+  } catch (error) {
+    console.error('Health check database failure:', error.code || error.message);
+    return res.status(503).json({
+      success: false,
+      status: 'degraded',
+      database: 'disconnected',
+      timestamp: new Date().toISOString(),
+    });
+  }
+}
+
+app.get('/api/health', handleHealthCheck);
+app.get('/health', handleHealthCheck);
+
+// ==================== FRONTEND ROUTES & SAFE STATIC ASSETS ====================
+
+const PUBLIC_FRONTEND_FILES = new Set([
+  'landing.html',
+  'index.html',
+  'dashboard.html',
+  'quiz.html',
+  'style.css',
+  'landing-style.css',
+  'dashboard-style.css',
+  'quiz-style.css',
+  'script.js',
+  'landing-script.js',
+  'dashboard-script.js',
+  'quiz-script.js',
+]);
+
+// Serve landing page as home route
 app.get('/', (req, res) => {
   res.sendFile(path.join(__dirname, 'landing.html'));
 });
@@ -37,81 +147,126 @@ app.get('/quiz', (req, res) => {
   res.sendFile(path.join(__dirname, 'quiz.html'));
 });
 
-app.use(express.static(path.join(__dirname)));
+// Serve only explicitly allowlisted frontend assets (prevents exposing server.js, db.js, .env, etc.)
+app.get('/:asset', (req, res, next) => {
+  if (PUBLIC_FRONTEND_FILES.has(req.params.asset)) {
+    return res.sendFile(path.join(__dirname, req.params.asset));
+  }
+  return next();
+});
 
 // ==================== AUTHENTICATION APIS ====================
 
-app.post('/api/signup', async (req, res) => {
-  const { name, email, password } = req.body;
-  if (!name || !email || !password) {
+const authLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: Number(process.env.AUTH_RATE_LIMIT_MAX) || 60,
+  message: 'Too many authentication attempts. Please wait a few minutes and try again.',
+});
+
+const assessmentStartLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: Number(process.env.ASSESSMENT_RATE_LIMIT_MAX) || 40,
+  message: 'Too many assessment requests. Please wait a few minutes and try again.',
+});
+
+app.post('/api/signup', authLimiter, async (req, res) => {
+  const { name, email, password } = req.body || {};
+  const cleanName = typeof name === 'string' ? name.trim() : '';
+  const cleanEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
+  const cleanPassword = typeof password === 'string' ? password : '';
+
+  if (!cleanName || !cleanEmail || !cleanPassword) {
     return res.status(400).json({ success: false, message: 'Please fill all fields.' });
+  }
+  if (cleanPassword.length < 6) {
+    return res.status(400).json({ success: false, message: 'Password must be at least 6 characters long.' });
   }
 
   try {
-    const hashedPassword = await bcrypt.hash(password, 10);
-    const [existing] = await pool.query('SELECT id FROM users WHERE email = ?', [email]);
+    const [existing] = await pool.query('SELECT id FROM users WHERE email = ?', [cleanEmail]);
     if (existing.length > 0) {
       return res.status(409).json({ success: false, message: 'Email already registered.' });
     }
 
+    const hashedPassword = await bcrypt.hash(cleanPassword, 10);
     const [result] = await pool.query(
       'INSERT INTO users (full_name, email, password) VALUES (?, ?, ?)',
-      [name, email, hashedPassword]
+      [cleanName, cleanEmail, hashedPassword]
     );
 
     return res.json({
       success: true,
       message: 'Account created successfully.',
-      user: { id: result.insertId, name, email },
+      user: { id: result.insertId, name: cleanName, email: cleanEmail },
     });
   } catch (error) {
-    console.error('Signup error:', error);
+    console.error('Signup error:', error.code || error.message);
     return res.status(500).json({ success: false, message: 'Server error while signing up.' });
   }
 });
 
-app.post('/api/signin', async (req, res) => {
-  const { email, password } = req.body;
-  if (!email || !password) {
+app.post('/api/signin', authLimiter, async (req, res) => {
+  const { email, password } = req.body || {};
+  const cleanEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
+  const cleanPassword = typeof password === 'string' ? password : '';
+
+  if (!cleanEmail || !cleanPassword) {
     return res.status(400).json({ success: false, message: 'Please fill all fields.' });
   }
 
   try {
     const [rows] = await pool.query(
       'SELECT id, full_name, email, password FROM users WHERE email = ?',
-      [email]
+      [cleanEmail]
     );
     if (rows.length === 0) {
       return res.status(401).json({ success: false, message: 'Invalid email or password.' });
     }
 
     const user = rows[0];
-    const passwordMatches = await bcrypt.compare(password, user.password);
+    const passwordMatches = await bcrypt.compare(cleanPassword, user.password);
     if (!passwordMatches) {
       return res.status(401).json({ success: false, message: 'Invalid email or password.' });
     }
 
+    const userPayload = { id: user.id, name: user.full_name, email: user.email };
+    const token = signSessionToken(userPayload);
+    setSessionCookie(req, res, token);
+
     return res.json({
       success: true,
       message: 'Signed in successfully.',
-      user: { id: user.id, name: user.full_name, email: user.email },
+      user: userPayload,
+      token,
     });
   } catch (error) {
-    console.error('Signin error:', error);
+    console.error('Signin error:', error.code || error.message);
     return res.status(500).json({ success: false, message: 'Server error while signing in.' });
   }
 });
 
-app.post('/api/reset-password', async (req, res) => {
-  const { email, newPassword } = req.body;
+app.post('/api/signout', (req, res) => {
+  clearSessionCookie(req, res);
+  return res.json({ success: true, message: 'Signed out successfully.' });
+});
+
+app.get('/api/me', (req, res) => {
+  if (!req.authUser) {
+    return res.status(401).json({ success: false, message: 'Not authenticated.' });
+  }
+  return res.json({ success: true, user: req.authUser });
+});
+
+app.post('/api/reset-password', authLimiter, async (req, res) => {
+  const { email, newPassword } = req.body || {};
   if (!email || !newPassword) {
     return res.status(400).json({ success: false, message: 'Please provide both email and new password.' });
   }
 
-  const cleanEmail = email.trim();
+  const cleanEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
   const cleanPassword = typeof newPassword === 'string' ? newPassword.trim() : '';
 
-  if (cleanPassword.length < 4) {
+  if (!cleanEmail || cleanPassword.length < 4) {
     return res.status(400).json({ success: false, message: 'Password must be at least 4 characters long.' });
   }
 
@@ -136,24 +291,23 @@ app.post('/api/reset-password', async (req, res) => {
       message: 'Password reset successfully! You can now sign in with your new password.',
     });
   } catch (error) {
-    console.error('Password reset error:', error);
+    console.error('Password reset error:', error.code || error.message);
     return res.status(500).json({ success: false, message: 'Server error while resetting password.' });
   }
 });
 
 // ==================== USER PROFILING APIS (Authentic Telemetry) ====================
 
-// Security Helper: Verifies user ownership of assessment to prevent unauthorized access or cross-user answer tampering
+// Security Helper: Verifies user ownership of assessment using verified session/JWT auth
 function verifyAssessmentAccess(assessment, req) {
   if (!assessment || !assessment.user_id) return { allowed: true };
-  const requesterId = req.headers['x-user-id'] || req.body?.userId || req.query?.userId;
-  if (!requesterId) {
+  if (!req.authUser || !req.authUser.id) {
     return {
       allowed: false,
-      reason: 'This assessment belongs to a registered user. User ID is required in headers or request body.',
+      reason: 'Authentication required to access this user assessment.',
     };
   }
-  if (parseInt(requesterId, 10) !== parseInt(assessment.user_id, 10)) {
+  if (parseInt(req.authUser.id, 10) !== parseInt(assessment.user_id, 10)) {
     return {
       allowed: false,
       reason: 'Unauthorized: You do not have permission to access or submit answers for another user’s assessment.',
@@ -162,11 +316,18 @@ function verifyAssessmentAccess(assessment, req) {
   return { allowed: true };
 }
 
-// User Profile & Telemetry Endpoint (Real data, zero fake values)
+// User Profile & Telemetry Endpoint (Protected by session ownership check)
 app.get('/api/user/:id/profile', async (req, res) => {
   const userId = parseInt(req.params.id, 10);
   if (isNaN(userId)) {
     return res.status(400).json({ success: false, message: 'Invalid user ID.' });
+  }
+
+  if (!req.authUser || !req.authUser.id) {
+    return res.status(401).json({ success: false, message: 'Authentication required to view profile.' });
+  }
+  if (parseInt(req.authUser.id, 10) !== userId) {
+    return res.status(403).json({ success: false, message: 'Unauthorized: You can only view your own profile.' });
   }
 
   try {
@@ -415,27 +576,33 @@ app.get('/api/skills', async (req, res) => {
 });
 
 // 2. Start Assessment for a skill (Phase 3: Gatekeeper + Adaptive Skill Evaluation)
-app.post('/api/assessment/start', async (req, res) => {
-  const { skill, userId, maxQuestions } = req.body;
+app.post('/api/assessment/start', assessmentStartLimiter, async (req, res) => {
+  const { skill, userId, maxQuestions } = req.body || {};
   if (!skill) {
     return res.status(400).json({ success: false, message: 'Skill is required.' });
+  }
+
+  // Enforce authenticated ownership if starting a user-bound assessment
+  if (req.authUser && req.authUser.id) {
+    if (userId !== undefined && userId !== null && parseInt(userId, 10) !== parseInt(req.authUser.id, 10)) {
+      return res.status(403).json({ success: false, message: 'Unauthorized: Cannot start an assessment for another user.' });
+    }
+  } else if (userId !== undefined && userId !== null && String(userId).trim() !== '') {
+    return res.status(401).json({ success: false, message: 'Authentication required to start a user-bound assessment.' });
   }
 
   // Configurable max questions: defaults to 10, bounds between 5 and 20
   const configuredMax = Math.min(Math.max(parseInt(maxQuestions, 10) || 10, 5), 20);
 
   try {
-    // Validate that userId exists in users table if provided, otherwise default to null
+    // Validate that authenticated user exists in users table, otherwise guest mode (null)
     let validUserId = null;
-    if (userId) {
-      try {
-        const [userCheck] = await pool.query('SELECT id FROM users WHERE id = ?', [userId]);
-        if (userCheck.length > 0) {
-          validUserId = userCheck[0].id;
-        }
-      } catch (uErr) {
-        console.warn('Could not verify userId:', uErr.message);
+    if (req.authUser && req.authUser.id) {
+      const [userCheck] = await pool.query('SELECT id FROM users WHERE id = ?', [req.authUser.id]);
+      if (userCheck.length === 0) {
+        return res.status(401).json({ success: false, message: 'User session is no longer valid. Please sign in again.' });
       }
+      validUserId = userCheck[0].id;
     }
 
     // Query previously seen questions for this user & skill to guarantee freshness
@@ -488,7 +655,7 @@ app.post('/api/assessment/start', async (req, res) => {
     const [insertResult] = await pool.query(
       `INSERT INTO assessments 
         (user_id, skill, total_questions, current_question_index, score, status, stage, max_questions, gatekeeper_passed, question_ids) 
-       VALUES (?, ?, 3, 0, 0, "in_progress", "gatekeeper", ?, FALSE, ?)`,
+       VALUES (?, ?, 3, 0, 0, 'in_progress', 'gatekeeper', ?, FALSE, ?)`,
       [validUserId, skill, configuredMax, JSON.stringify(questionIds)]
     );
 
@@ -586,7 +753,7 @@ app.get('/api/assessment/:id/current', async (req, res) => {
 
     const currentIndex = assessment.current_question_index;
     if (currentIndex >= questionIds.length) {
-      await pool.query('UPDATE assessments SET status = "completed", completed_at = NOW() WHERE id = ?', [assessmentId]);
+      await pool.query("UPDATE assessments SET status = 'completed', completed_at = NOW() WHERE id = ?", [assessmentId]);
       return res.json({
         success: true,
         status: 'completed',
@@ -927,7 +1094,7 @@ app.post('/api/assessment/:id/submit-answer', async (req, res) => {
     if (isCompleted) {
       // Reached maximum configured questions -> complete assessment!
       await pool.query(
-        'UPDATE assessments SET score = ?, current_question_index = ?, status = "completed", completed_at = NOW() WHERE id = ?',
+        "UPDATE assessments SET score = ?, current_question_index = ?, status = 'completed', completed_at = NOW() WHERE id = ?",
         [newScore, nextIndex, assessmentId]
       );
 
@@ -1172,7 +1339,7 @@ app.get('/api/assessment/:id/summary', async (req, res) => {
       // Persist to MySQL for instant reload consistency
       try {
         await pool.query(
-          'UPDATE assessments SET status = "completed", completed_at = COALESCE(completed_at, NOW()), skill_level = ?, concept_analysis = ?, personalized_recommendation = ? WHERE id = ?',
+          "UPDATE assessments SET status = 'completed', completed_at = COALESCE(completed_at, NOW()), skill_level = ?, concept_analysis = ?, personalized_recommendation = ? WHERE id = ?",
           [
             personalizedRecommendation.skill_level || overallSkillLevel,
             JSON.stringify(conceptAnalysis),
@@ -1330,15 +1497,58 @@ app.post('/api/recommend', (req, res) => {
   return res.json({ success: true, recommendation });
 });
 
-// ==================== INITIALIZATION & START ====================
+// ==================== 404 & ERROR HANDLING ====================
+
+app.use('/api', (_req, res) => {
+  return res.status(404).json({ success: false, message: 'API endpoint not found.' });
+});
+
+app.use((err, _req, res, _next) => {
+  console.error('Unhandled server error:', err?.code || err?.message || err);
+  return res.status(500).json({ success: false, message: 'Internal server error.' });
+});
+
+// ==================== INITIALIZATION & GRACEFUL SHUTDOWN ====================
+
+let httpServer = null;
+let isShuttingDown = false;
+
+async function shutdown(signal) {
+  if (isShuttingDown) return;
+  isShuttingDown = true;
+  console.log(`Received ${signal}. Shutting down Cognify gracefully...`);
+
+  const forceExitTimer = setTimeout(() => {
+    console.error('Forced shutdown after timeout.');
+    process.exit(1);
+  }, 10000);
+  if (typeof forceExitTimer.unref === 'function') forceExitTimer.unref();
+
+  try {
+    if (httpServer) {
+      await new Promise((resolve) => httpServer.close(resolve));
+    }
+    await closeDatabase();
+    console.log('Cognify server and database pool closed cleanly.');
+    process.exit(0);
+  } catch (err) {
+    console.error('Error during graceful shutdown:', err?.message || err);
+    process.exit(1);
+  }
+}
+
+process.on('SIGINT', () => shutdown('SIGINT'));
+process.on('SIGTERM', () => shutdown('SIGTERM'));
 
 initDatabase()
   .then(() => {
-    app.listen(port, () => {
+    const host = process.env.HOST ? process.env.HOST.trim() : undefined;
+    const onListening = () => {
       console.log(`Cognify server running at http://localhost:${port}`);
-    });
+    };
+    httpServer = host ? app.listen(port, host, onListening) : app.listen(port, onListening);
   })
   .catch((err) => {
-    console.error('Failed to initialize database on startup:', err);
+    console.error('Failed to initialize database on startup:', err?.code || err?.message || err);
     process.exit(1);
   });

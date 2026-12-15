@@ -215,6 +215,11 @@ function setupSignOut() {
     signOutLink.addEventListener('click', () => {
       localStorage.removeItem('cognifyUser');
       sessionStorage.removeItem('cognify_assessment_id');
+      fetch('/api/signout', {
+        method: 'POST',
+        credentials: 'same-origin',
+        keepalive: true,
+      }).catch(() => {});
     });
   }
 }
@@ -356,15 +361,24 @@ async function startNewAssessment(skillId) {
 
     const response = await fetch('/api/assessment/start', {
       method: 'POST',
+      credentials: 'same-origin',
       headers: {
         'Content-Type': 'application/json',
         ...(userId ? { 'x-user-id': String(userId) } : {}),
       },
       body: JSON.stringify({ skill: skillId, userId }),
-      signal: AbortSignal.timeout(15000),
+      signal: AbortSignal.timeout(20000),
     });
 
     const data = await response.json();
+    if (response.status === 401) {
+      localStorage.removeItem('cognifyUser');
+      setupUserProfile();
+      showToast('warning', 'Session Expired', 'Please sign in again, or click Start Assessment to continue as a guest.');
+      startAssessmentBtn.disabled = false;
+      startAssessmentBtn.innerHTML = `<span>Start Assessment</span> <i class="fas fa-arrow-right"></i>`;
+      return;
+    }
     if (!data.success) {
       showToast('error', 'Start Failed', data.message || 'Failed to start assessment.');
       startAssessmentBtn.disabled = false;
@@ -558,6 +572,7 @@ async function submitAnswer(optionKey, isTimeout = false, timeTaken = DEFAULT_TI
     const userId = getLoggedInUserId();
     const response = await fetch(`/api/assessment/${currentAssessmentId}/submit-answer`, {
       method: 'POST',
+      credentials: 'same-origin',
       headers: {
         'Content-Type': 'application/json',
         ...(userId ? { 'x-user-id': String(userId) } : {}),
@@ -687,6 +702,7 @@ nextQuestionBtn.addEventListener('click', async () => {
   try {
     const userId = getLoggedInUserId();
     const response = await fetch(`/api/assessment/${currentAssessmentId}/current`, {
+      credentials: 'same-origin',
       headers: {
         ...(userId ? { 'x-user-id': String(userId) } : {}),
       },
@@ -762,6 +778,7 @@ async function loadGatekeeperStopFromSummary(assessmentId) {
   try {
     const userId = getLoggedInUserId();
     const response = await fetch(`/api/assessment/${assessmentId}/summary`, {
+      credentials: 'same-origin',
       headers: {
         ...(userId ? { 'x-user-id': String(userId) } : {}),
       },
@@ -803,6 +820,7 @@ async function loadSummary(assessmentId) {
   try {
     const userId = getLoggedInUserId();
     const response = await fetch(`/api/assessment/${assessmentId}/summary`, {
+      credentials: 'same-origin',
       headers: {
         ...(userId ? { 'x-user-id': String(userId) } : {}),
       },
@@ -986,6 +1004,7 @@ async function restoreAssessmentState(assessmentId) {
   try {
     const userId = getLoggedInUserId();
     const response = await fetch(`/api/assessment/${assessmentId}/current`, {
+      credentials: 'same-origin',
       headers: {
         ...(userId ? { 'x-user-id': String(userId) } : {}),
       },

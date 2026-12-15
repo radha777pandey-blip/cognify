@@ -1,2 +1,14 @@
 node_modules/
 .env
+.env.*
+!.env.example
+*.log
+npm-debug.log*
+*.pem
+*.crt
+*.key
+.DS_Store
+Thumbs.db
+database/backups/
+*.sql.gz
+learnmate_backup*.sql
