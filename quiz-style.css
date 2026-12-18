@@ -1666,7 +1666,20 @@ body {
   }
   .summary-metrics-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
+    gap: 8px;
+  }
+  .metric-card {
+    padding: 12px 8px;
+  }
+  .metric-label {
+    font-size: 10px;
+  }
+  .metric-val {
+    font-size: 17px;
+  }
+  .skill-level-badge {
+    font-size: 12px;
+    padding: 3px 8px;
   }
   .option-card {
     padding: 12px;
