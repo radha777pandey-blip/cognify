@@ -53,7 +53,7 @@ function setupNavToggle() {
     });
 
     window.addEventListener('resize', () => {
-      if (window.innerWidth > 760) {
+      if (window.innerWidth > 767) {
         dashboardNav.classList.remove('open');
         navToggle.classList.remove('is-open');
         navToggle.setAttribute('aria-expanded', 'false');
@@ -325,14 +325,6 @@ style.textContent = `
 .reveal-visible {
     opacity: 1;
     transform: translateY(0);
-}
-
-.dashboard-nav.open {
-    display: flex;
-    flex-direction: column;
-    width: 100%;
-    gap: 14px;
-    margin-top: 16px;
 }
 `;
 document.head.appendChild(style);

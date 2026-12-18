@@ -222,7 +222,7 @@ function setupNavToggle() {
     });
 
     window.addEventListener('resize', () => {
-      if (window.innerWidth > 760) {
+      if (window.innerWidth > 767) {
         dashboardNav.classList.remove('open');
         navToggle.classList.remove('is-open');
         navToggle.setAttribute('aria-expanded', 'false');

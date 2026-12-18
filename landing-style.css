@@ -44,7 +44,7 @@ p, li {
     text-wrap: pretty;
 }
 
-:where(a, code) {
+:where(p a, li a, code) {
     overflow-wrap: anywhere;
 }
 
@@ -612,7 +612,7 @@ section {
     }
 
     .hero-visual {
-        height: 320px;
+        height: 300px;
     }
 
     .stats {
@@ -632,18 +632,24 @@ section {
         gap: 20px;
     }
 
+    .nav-wrapper {
+        gap: 16px;
+    }
+
     .footer-content {
         grid-template-columns: repeat(2, 1fr);
     }
 }
 
-@media (max-width: 768px) {
+/* Large mobile (481px - 767px) & smaller */
+@media (max-width: 767px) {
     .nav-wrapper {
-        gap: 12px;
+        gap: 10px;
     }
 
     .logo {
         order: 1;
+        font-size: 21px;
     }
 
     .hamburger {
@@ -658,7 +664,7 @@ section {
         width: 100%;
         flex-direction: column;
         gap: 4px;
-        padding-top: 12px;
+        padding-top: 10px;
         border-top: 1px solid var(--border-color);
     }
 
@@ -666,7 +672,8 @@ section {
         display: flex;
         align-items: center;
         min-height: 44px;
-        padding: 8px 4px;
+        padding: 8px 6px;
+        font-size: 15px;
     }
 
     .nav-buttons {
@@ -674,7 +681,9 @@ section {
         order: 4;
         flex: none;
         width: 100%;
+        flex-direction: row;
         flex-wrap: wrap;
+        justify-content: center;
         gap: 10px;
         padding-top: 8px;
         padding-bottom: 6px;
@@ -688,15 +697,17 @@ section {
     .nav-buttons .btn,
     .nav-buttons .theme-toggle-btn {
         min-height: 44px;
-        flex: 1 1 auto;
+        flex: 1 1 130px;
+        padding: 10px 14px;
+        font-size: 14px;
     }
 
     section {
-        padding: 56px 0;
+        padding: 52px 0;
     }
 
     .hero {
-        padding: 40px 0;
+        padding: 36px 0;
     }
 
     .hero-content {
@@ -704,34 +715,38 @@ section {
     }
 
     .hero-subtitle {
-        font-size: 16px;
-        margin-bottom: 28px;
+        font-size: 15.5px;
+        margin-bottom: 24px;
     }
 
     .hero-buttons {
         flex-direction: column;
         align-items: stretch;
         gap: 12px;
-        margin-bottom: 36px;
+        margin-bottom: 28px;
     }
 
     .hero-buttons .btn {
         width: 100%;
         min-height: 48px;
+        padding: 12px 18px;
+        font-size: 15px;
     }
 
     .cta-content h2 {
-        font-size: 30px;
+        font-size: 28px;
     }
 
     .features-grid,
     .steps-container,
     .benefits-grid {
         grid-template-columns: 1fr;
+        gap: 16px;
     }
 
-    .feature-card {
-        padding: 28px 20px;
+    .feature-card,
+    .step {
+        padding: 24px 18px;
     }
 
     .contact-container {
@@ -744,18 +759,27 @@ section {
     }
 
     .stats {
-        justify-content: center;
-        flex-wrap: wrap;
-        gap: 24px;
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 10px;
+        text-align: center;
     }
 
     .stat-item {
         align-items: center;
-        min-width: 90px;
+        min-width: 0;
+    }
+
+    .stat-item h3 {
+        font-size: 22px;
+    }
+
+    .stat-item p {
+        font-size: 12px;
     }
 
     .hero-visual {
-        height: 220px;
+        height: 190px;
     }
 
     .floating-card {
@@ -763,38 +787,36 @@ section {
     }
 
     .hero-svg {
-        max-width: 240px;
+        max-width: 210px;
     }
 }
 
+/* Standard mobile (376px - 480px) */
 @media (max-width: 480px) {
     .container {
         padding: 0 16px;
     }
 
     .hero {
-        padding: 32px 0;
+        padding: 28px 0;
     }
 
     section {
-        padding: 44px 0;
+        padding: 40px 0;
     }
 
     .section-subtitle {
-        margin-bottom: 32px;
-    }
-
-    .stat-item h3 {
-        font-size: 26px;
+        margin-bottom: 28px;
     }
 
     .btn-lg {
-        padding: 12px 24px;
-        font-size: 15px;
+        padding: 12px 18px;
+        font-size: 14.5px;
     }
 
     .cta-buttons {
         flex-direction: column;
+        align-items: stretch;
     }
 
     .cta-buttons .btn {
@@ -804,6 +826,26 @@ section {
 
     .contact-info {
         gap: 20px;
+    }
+}
+
+/* Small mobile (320px - 375px) */
+@media (max-width: 375px) {
+    .container {
+        padding: 0 14px;
+    }
+
+    .stat-item h3 {
+        font-size: 19px;
+    }
+
+    .stat-item p {
+        font-size: 11px;
+    }
+
+    .nav-buttons .btn,
+    .nav-buttons .theme-toggle-btn {
+        flex: 1 1 100%;
     }
 }
 
@@ -975,6 +1017,11 @@ body.dark-theme,
 .dark-theme .btn-secondary:hover {
     background-color: #818cf8 !important;
     color: #0b0f19 !important;
+}
+
+[data-theme="dark"] .hamburger,
+.dark-theme .hamburger {
+    border-color: #334155 !important;
 }
 
 [data-theme="dark"] .hamburger span,

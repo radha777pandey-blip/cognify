@@ -24,9 +24,9 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 
-    // Reset collapsed state when returning to wide desktop width
+    // Reset collapsed state when returning to tablet/desktop width
     window.addEventListener('resize', () => {
-        if (window.innerWidth > 768 && navWrapper && hamburger) {
+        if (window.innerWidth > 767 && navWrapper && hamburger) {
             navWrapper.classList.remove('menu-open');
             hamburger.classList.remove('is-open');
             hamburger.setAttribute('aria-expanded', 'false');
