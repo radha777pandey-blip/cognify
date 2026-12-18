@@ -33,6 +33,24 @@ body {
     color: var(--text-dark);
     line-height: 1.6;
     background-color: var(--bg-white);
+    overflow-wrap: break-word;
+}
+
+h1, h2, h3 {
+    text-wrap: balance;
+}
+
+p, li {
+    text-wrap: pretty;
+}
+
+:where(a, code) {
+    overflow-wrap: anywhere;
+}
+
+img, svg {
+    max-width: 100%;
+    height: auto;
 }
 
 .container {
@@ -105,7 +123,8 @@ body {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 40px;
+    gap: 32px;
+    flex-wrap: wrap;
 }
 
 .logo {
@@ -166,16 +185,37 @@ body {
 .hamburger {
     display: none;
     flex-direction: column;
-    gap: 6px;
+    justify-content: center;
+    align-items: center;
+    gap: 5px;
     cursor: pointer;
+    background: transparent;
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 8px;
 }
 
 .hamburger span {
-    width: 25px;
-    height: 3px;
+    width: 22px;
+    height: 2.5px;
     background-color: var(--text-dark);
     border-radius: 2px;
-    transition: all 0.3s ease;
+    transition: transform 0.25s ease, opacity 0.25s ease;
+    display: block;
+}
+
+.hamburger.is-open span:nth-child(1) {
+    transform: translateY(7.5px) rotate(45deg);
+}
+
+.hamburger.is-open span:nth-child(2) {
+    opacity: 0;
+}
+
+.hamburger.is-open span:nth-child(3) {
+    transform: translateY(-7.5px) rotate(-45deg);
 }
 
 /* ===========================
@@ -183,23 +223,26 @@ body {
    =========================== */
 
 .hero {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 60px;
-    align-items: center;
-    padding: 100px 0;
+    padding: 72px 0;
     position: relative;
-    overflow: hidden;
+}
+
+.hero-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 48px;
+    align-items: center;
 }
 
 .hero-content {
     z-index: 2;
+    min-width: 0;
 }
 
 .hero-title {
-    font-size: 56px;
+    font-size: clamp(2rem, 1.35rem + 2.8vw, 3.5rem);
     font-weight: 700;
-    line-height: 1.2;
+    line-height: 1.15;
     margin-bottom: 20px;
     color: var(--text-dark);
 }
@@ -334,7 +377,7 @@ section {
 }
 
 .section-title {
-    font-size: 44px;
+    font-size: clamp(1.65rem, 1.2rem + 2vw, 2.75rem);
     font-weight: 700;
     text-align: center;
     margin-bottom: 15px;
@@ -342,7 +385,7 @@ section {
 }
 
 .section-subtitle {
-    font-size: 18px;
+    font-size: clamp(0.95rem, 0.9rem + 0.35vw, 1.125rem);
     color: var(--text-light);
     text-align: center;
     margin-bottom: 50px;
@@ -358,8 +401,8 @@ section {
 
 .features-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-    gap: 30px;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+    gap: 24px;
 }
 
 .feature-card {
@@ -560,16 +603,16 @@ section {
 
 @media (max-width: 1024px) {
     .hero {
-        grid-template-columns: 1fr;
-        padding: 60px 0;
+        padding: 56px 0;
     }
 
-    .hero-title {
-        font-size: 44px;
+    .hero-grid {
+        grid-template-columns: 1fr;
+        gap: 36px;
     }
 
     .hero-visual {
-        height: 350px;
+        height: 320px;
     }
 
     .stats {
@@ -577,8 +620,8 @@ section {
     }
 
     .steps-container {
-        grid-template-columns: 1fr;
-        gap: 30px;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 20px;
     }
 
     .step-arrow {
@@ -595,32 +638,100 @@ section {
 }
 
 @media (max-width: 768px) {
-    .nav-menu {
-        display: none;
+    .nav-wrapper {
+        gap: 12px;
+    }
+
+    .logo {
+        order: 1;
     }
 
     .hamburger {
         display: flex;
+        order: 2;
     }
 
-    .section-title {
-        font-size: 32px;
+    .nav-menu {
+        display: none;
+        order: 3;
+        flex: none;
+        width: 100%;
+        flex-direction: column;
+        gap: 4px;
+        padding-top: 12px;
+        border-top: 1px solid var(--border-color);
     }
 
-    .hero-title {
-        font-size: 36px;
+    .nav-menu a {
+        display: flex;
+        align-items: center;
+        min-height: 44px;
+        padding: 8px 4px;
+    }
+
+    .nav-buttons {
+        display: none;
+        order: 4;
+        flex: none;
+        width: 100%;
+        flex-wrap: wrap;
+        gap: 10px;
+        padding-top: 8px;
+        padding-bottom: 6px;
+    }
+
+    .nav-wrapper.menu-open .nav-menu,
+    .nav-wrapper.menu-open .nav-buttons {
+        display: flex;
+    }
+
+    .nav-buttons .btn,
+    .nav-buttons .theme-toggle-btn {
+        min-height: 44px;
+        flex: 1 1 auto;
+    }
+
+    section {
+        padding: 56px 0;
+    }
+
+    .hero {
+        padding: 40px 0;
+    }
+
+    .hero-content {
+        text-align: center;
+    }
+
+    .hero-subtitle {
+        font-size: 16px;
+        margin-bottom: 28px;
     }
 
     .hero-buttons {
         flex-direction: column;
+        align-items: stretch;
+        gap: 12px;
+        margin-bottom: 36px;
+    }
+
+    .hero-buttons .btn {
+        width: 100%;
+        min-height: 48px;
     }
 
     .cta-content h2 {
-        font-size: 32px;
+        font-size: 30px;
     }
 
-    .features-grid {
+    .features-grid,
+    .steps-container,
+    .benefits-grid {
         grid-template-columns: 1fr;
+    }
+
+    .feature-card {
+        padding: 28px 20px;
     }
 
     .contact-container {
@@ -632,13 +743,19 @@ section {
         grid-template-columns: 1fr;
     }
 
-    .nav-buttons {
-        display: none;
+    .stats {
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: 24px;
     }
 
-    .stats {
-        flex-wrap: wrap;
-        gap: 20px;
+    .stat-item {
+        align-items: center;
+        min-width: 90px;
+    }
+
+    .hero-visual {
+        height: 220px;
     }
 
     .floating-card {
@@ -646,30 +763,34 @@ section {
     }
 
     .hero-svg {
-        max-width: 300px;
+        max-width: 240px;
     }
 }
 
 @media (max-width: 480px) {
+    .container {
+        padding: 0 16px;
+    }
+
     .hero {
-        padding: 40px 0;
+        padding: 32px 0;
     }
 
-    .section {
-        padding: 50px 0;
+    section {
+        padding: 44px 0;
     }
 
-    .hero-title {
-        font-size: 28px;
+    .section-subtitle {
+        margin-bottom: 32px;
     }
 
-    .section-title {
-        font-size: 24px;
+    .stat-item h3 {
+        font-size: 26px;
     }
 
     .btn-lg {
         padding: 12px 24px;
-        font-size: 14px;
+        font-size: 15px;
     }
 
     .cta-buttons {
@@ -678,6 +799,7 @@ section {
 
     .cta-buttons .btn {
         width: 100%;
+        min-height: 48px;
     }
 
     .contact-info {

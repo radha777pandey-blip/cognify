@@ -1,29 +1,36 @@
 // Mobile Menu Toggle
 document.addEventListener('DOMContentLoaded', function() {
     const hamburger = document.querySelector('.hamburger');
+    const navWrapper = document.querySelector('.nav-wrapper');
     const navMenu = document.querySelector('.nav-menu');
-    const navButtons = document.querySelector('.nav-buttons');
-    
-    if (hamburger) {
+
+    if (hamburger && navWrapper) {
         hamburger.addEventListener('click', function() {
-            navMenu.style.display = navMenu.style.display === 'flex' ? 'none' : 'flex';
-            navButtons.style.display = navButtons.style.display === 'flex' ? 'none' : 'flex';
-            
-            // Animate hamburger
-            const spans = hamburger.querySelectorAll('span');
-            spans[0].style.transform = spans[0].style.transform === 'rotate(45deg) translateY(15px)' ? '' : 'rotate(45deg) translateY(15px)';
-            spans[1].style.opacity = spans[1].style.opacity === '0' ? '1' : '0';
-            spans[2].style.transform = spans[2].style.transform === 'rotate(-45deg) translateY(-15px)' ? '' : 'rotate(-45deg) translateY(-15px)';
+            const isOpen = navWrapper.classList.toggle('menu-open');
+            hamburger.classList.toggle('is-open', isOpen);
+            hamburger.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
         });
     }
 
     // Close menu on link click
-    const navLinks = document.querySelectorAll('.nav-menu a');
-    navLinks.forEach(link => {
-        link.addEventListener('click', () => {
-            if (navMenu) navMenu.style.display = 'none';
-            if (navButtons) navButtons.style.display = 'none';
+    if (navMenu && navWrapper && hamburger) {
+        const navLinks = navMenu.querySelectorAll('a');
+        navLinks.forEach(link => {
+            link.addEventListener('click', () => {
+                navWrapper.classList.remove('menu-open');
+                hamburger.classList.remove('is-open');
+                hamburger.setAttribute('aria-expanded', 'false');
+            });
         });
+    }
+
+    // Reset collapsed state when returning to wide desktop width
+    window.addEventListener('resize', () => {
+        if (window.innerWidth > 768 && navWrapper && hamburger) {
+            navWrapper.classList.remove('menu-open');
+            hamburger.classList.remove('is-open');
+            hamburger.setAttribute('aria-expanded', 'false');
+        }
     });
 });
 

@@ -89,6 +89,7 @@ const signOutLink = document.getElementById('signOutLink');
 
 document.addEventListener('DOMContentLoaded', async () => {
   setupTheme();
+  setupNavToggle();
   setupUserProfile();
   setupSignOut();
   setupGatekeeperButtons();
@@ -208,6 +209,26 @@ function showToast(type, title, message, actionBtn = null) {
     toast.style.transform = 'translateY(10px)';
     setTimeout(() => toast.remove(), 320);
   }, 5000);
+}
+
+function setupNavToggle() {
+  const navToggle = document.querySelector('.nav-toggle');
+  const dashboardNav = document.querySelector('.dashboard-nav');
+  if (navToggle && dashboardNav) {
+    navToggle.addEventListener('click', () => {
+      const isOpen = dashboardNav.classList.toggle('open');
+      navToggle.classList.toggle('is-open', isOpen);
+      navToggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+    });
+
+    window.addEventListener('resize', () => {
+      if (window.innerWidth > 760) {
+        dashboardNav.classList.remove('open');
+        navToggle.classList.remove('is-open');
+        navToggle.setAttribute('aria-expanded', 'false');
+      }
+    });
+  }
 }
 
 function setupSignOut() {

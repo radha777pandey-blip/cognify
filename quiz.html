@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Cognify - Skill Assessment</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -29,11 +29,11 @@
             <i class="fas fa-brain"></i>
             <span>Cognify</span>
           </div>
-          <nav class="dashboard-nav">
+          <nav class="dashboard-nav" id="primaryNav" aria-label="Primary">
             <a href="/">Home</a>
             <a href="/dashboard">Dashboard</a>
             <button id="themeToggleBtn" class="theme-toggle-btn" aria-label="Toggle theme" title="Toggle Light/Dark Theme">
-              <i class="fas fa-moon" id="themeIcon"></i>
+              <i class="fas fa-moon" id="themeIcon" aria-hidden="true"></i>
               <span id="themeLabel">Dark</span>
             </button>
             <div class="user-profile-badge" id="userProfileBadge" title="User Profile">
@@ -42,6 +42,11 @@
             </div>
             <a href="/auth" class="nav-action" id="signOutLink">Sign Out</a>
           </nav>
+          <button type="button" class="nav-toggle" aria-label="Toggle navigation" aria-expanded="false" aria-controls="primaryNav">
+            <span></span>
+            <span></span>
+            <span></span>
+          </button>
         </div>
       </header>
 

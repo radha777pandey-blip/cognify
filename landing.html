@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Cognify - Discover. Learn. Lead.</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -19,32 +19,31 @@
                     <i class="fas fa-brain"></i>
                     <span>Cognify</span>
                 </div>
-                <ul class="nav-menu">
+                <ul class="nav-menu" id="landingNavMenu">
                     <li><a href="#features">Features</a></li>
                     <li><a href="#how-it-works">How It Works</a></li>
                     <li><a href="#benefits">Benefits</a></li>
-              
-                    
                 </ul>
-                <div class="nav-buttons">
+                <div class="nav-buttons" id="landingNavButtons">
                     <button id="themeToggleBtn" class="theme-toggle-btn" onclick="toggleLandingTheme()" aria-label="Toggle theme" title="Toggle Light/Dark Theme">
-                        <i class="fas fa-moon" id="themeIcon"></i>
+                        <i class="fas fa-moon" id="themeIcon" aria-hidden="true"></i>
                         <span id="themeLabel">Dark</span>
                     </button>
                     <a href="index.html" class="btn btn-secondary">Sign In</a>
                     <a href="index.html?mode=signup" class="btn btn-primary">Get Started</a>
                 </div>
-                <div class="hamburger">
+                <button type="button" class="hamburger" aria-label="Toggle navigation menu" aria-expanded="false" aria-controls="landingNavMenu">
                     <span></span>
                     <span></span>
                     <span></span>
-                </div>
+                </button>
             </div>
         </div>
     </nav>
 
     <!-- Hero Section -->
     <section class="hero">
+      <div class="container hero-grid">
         <div class="hero-content">
             <h1 class="hero-title">
                 Discover Your Learning <span class="highlight">Path</span>
@@ -95,6 +94,7 @@
                 <circle cx="200" cy="150" r="60" fill="none" stroke="url(#gradient)" stroke-width="2" opacity="0.5"></circle>
             </svg>
         </div>
+      </div>
     </section>
 
     <!-- Features Section -->

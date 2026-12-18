@@ -181,8 +181,8 @@ body {
 /* Skills Selection Grid */
 .skills-selection-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-  gap: 20px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 18px;
   margin-bottom: 36px;
 }
 
@@ -331,7 +331,8 @@ body {
 .assessment-meta {
   display: flex;
   align-items: center;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 8px 10px;
 }
 
 .meta-tag {
@@ -498,11 +499,12 @@ body {
 }
 
 .question-prompt {
-  font-size: 22px;
+  font-size: clamp(1.125rem, 1rem + 0.7vw, 1.375rem);
   font-weight: 600;
   color: var(--text);
   line-height: 1.45;
   margin-bottom: 24px;
+  overflow-wrap: break-word;
 }
 
 .options-grid {
@@ -588,6 +590,8 @@ body {
   color: var(--text);
   font-weight: 500;
   flex-grow: 1;
+  min-width: 0;
+  overflow-wrap: break-word;
 }
 
 .option-badge-icon {
@@ -1537,21 +1541,116 @@ body {
 }
 
 @media (max-width: 640px) {
+  .quiz-shell {
+    padding: 16px 14px 64px;
+  }
+  .quiz-header-wrap {
+    margin-bottom: 16px;
+  }
   .quiz-card {
-    padding: 24px 18px;
+    padding: 22px 16px;
+    border-radius: 16px;
   }
   .stage-header h1 {
     font-size: 24px;
   }
-  .question-prompt {
-    font-size: 18px;
+  .stage-subtitle {
+    font-size: 14.5px;
+  }
+  .info-chips {
+    gap: 8px;
+    margin-bottom: 22px;
+  }
+  .chip {
+    font-size: 12.5px;
+    padding: 6px 12px;
+  }
+  .filter-btn {
+    min-height: 40px;
+    padding: 8px 14px;
+    font-size: 13px;
   }
   .assessment-topbar {
     flex-direction: column;
-    align-items: flex-start;
+    align-items: stretch;
   }
   .timer-container {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .option-card {
+    padding: 14px 14px;
+    gap: 12px;
+    min-height: 48px;
+  }
+  .option-text {
+    font-size: 15px;
+  }
+  .feedback-explanation {
+    margin-left: 0;
+  }
+  .assessment-actions {
+    flex-direction: column;
+  }
+  .assessment-actions .btn-quiz-primary,
+  .stage-action .btn-quiz-primary {
+    width: 100%;
+  }
+  .missed-answers-grid {
+    grid-template-columns: 1fr;
+  }
+  .missed-question-card,
+  .ai-recommendation-card,
+  .score-display-card {
+    padding: 18px 14px;
+  }
+  .rec-starting-point-card {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .summary-actions {
+    flex-direction: column;
+  }
+  .summary-actions a,
+  .summary-actions button {
+    width: 100%;
+  }
+  #cognify-toast-container {
+    left: 14px;
+    right: 14px;
+    bottom: max(14px, env(safe-area-inset-bottom, 0px));
+    max-width: none;
+  }
+}
+
+@media (max-width: 520px) {
+  .concept-row-card {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding: 14px;
+  }
+  .concept-row-main,
+  .concept-row-progress-wrap {
+    min-width: 0;
+    width: 100%;
+  }
+  .perf-badge {
     align-self: flex-start;
+  }
+  .review-item-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+@media (pointer: coarse) {
+  .filter-btn,
+  .btn-quiz-primary,
+  .btn-quiz-secondary,
+  .option-card {
+    min-height: 44px;
   }
 }
 

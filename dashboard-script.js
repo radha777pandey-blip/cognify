@@ -47,7 +47,17 @@ function setupNavToggle() {
   const dashboardNav = document.querySelector('.dashboard-nav');
   if (navToggle && dashboardNav) {
     navToggle.addEventListener('click', () => {
-      dashboardNav.classList.toggle('open');
+      const isOpen = dashboardNav.classList.toggle('open');
+      navToggle.classList.toggle('is-open', isOpen);
+      navToggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+    });
+
+    window.addEventListener('resize', () => {
+      if (window.innerWidth > 760) {
+        dashboardNav.classList.remove('open');
+        navToggle.classList.remove('is-open');
+        navToggle.setAttribute('aria-expanded', 'false');
+      }
     });
   }
 }
